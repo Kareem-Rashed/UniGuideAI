@@ -1,0 +1,29 @@
+# Secrets — never commit (IMPLEMENTATION.md §13)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Model weights / pickles — never commit (§2.12)
+*.safetensors
+*.bin
+*.pt
+*.pkl
+*.gguf
+models/cache/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+.next/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
