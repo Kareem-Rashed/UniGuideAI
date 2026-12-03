@@ -1,0 +1,9 @@
+# Q-LLM worker dependencies. Versions from the M1 inventory. Lock: make lock.
+pydantic==2.9.2           # SC-07
+pymupdf==1.24.13          # SC-10 (AGPL-3.0; runs only inside TB-4)
+transformers==4.46.2      # SC-12  (trust_remote_code=False, use_safetensors=True)
+safetensors==0.4.5        # SC-13
+fastapi==0.115.4          # SC-06  (internal endpoint for the backend, net_app only)
+uvicorn==0.32.0           # SC-19
+# torch: required by transformers to run the model; NOT in the M1 inventory (SF-09).
+# Add the CPU wheel here only after the admission check + inventory row.

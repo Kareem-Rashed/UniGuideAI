@@ -1,0 +1,12 @@
+# Direct backend dependencies. Versions from the M1 inventory (Appendix D) unless noted.
+# Lock with: make lock   (uv pip compile --generate-hashes). Install only from requirements.lock.
+# New packages need the 3-point admission rule: docs/admission-log.md
+fastapi==0.115.4          # SC-06
+uvicorn==0.32.0           # SC-19 (transitive in M1, direct here)
+pydantic==2.9.2           # SC-07
+sqlalchemy==2.0.36        # SC-08
+psycopg[binary]==3.2.3    # SC-19; admitted 2026-12-03
+pgvector==0.3.6           # SC-09
+openai==1.54.3            # SC-11
+PyJWT[crypto]==2.10.1     # new; admitted 2026-12-03
+httpx==0.27.2            # SC-19; openai 1.54.x breaks on httpx>=0.28 (removed `proxies` kwarg)

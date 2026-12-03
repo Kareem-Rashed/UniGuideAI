@@ -1,0 +1,4 @@
+# mail-mcp dependencies. Lock: make lock.
+fastmcp==2.2.0            # SC-04 (pinned by wheel hash; tool definition frozen + hash-checked)
+pydantic==2.9.2           # SC-07
+psycopg[binary]==3.2.3    # recipient lookup in D4 (read-only role)
