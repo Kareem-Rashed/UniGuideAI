@@ -1,0 +1,30 @@
+# UniGuide AI — rules for AI coding assistants (SC-31, C-03)
+# Applies to Cursor, Copilot, Claude Code and any other assistant used on this repo.
+# CLAUDE.md and AGENTS.md point here. Changing this file requires a reviewed PR.
+
+Read IMPLEMENTATION.md before writing code. Its section 2 invariants are never relaxed.
+
+## Hard rules
+1. NEVER put secrets in code, tests, fixtures, docs or commit messages. Keys live in environment
+   variables only (.env is git-ignored; .env.example holds placeholders).
+2. NEVER add a dependency without the 3-point admission rule, and record it in docs/admission-log.md
+   and in the PR description:
+     (1) the package exists on the official registry,
+     (2) it is exactly the package intended (check the name character by character; watch for typosquats),
+     (3) its maintainer history is credible (age, maintainers, release history, repo link).
+   If you (the assistant) suggested the package, say so in the PR.
+3. Pin everything: exact versions with hashes (requirements.lock via `uv pip compile --generate-hashes`,
+   package-lock.json + `npm ci`), images by @sha256 digest, GitHub Actions by 40-char commit SHA,
+   models by commit SHA + per-file SHA-256 in models/models.lock.yaml. No `latest`, no ranges.
+4. No pickle / .bin / .pt weights, no `trust_remote_code=True`.
+5. No tool that takes student_id, a recipient address or raw SQL. No approval tool for the agent.
+6. No SQL built by string concatenation. Bound parameters only.
+7. Model output is never rendered raw (sanitizer module only).
+8. All OpenAI calls go through backend/app/llm/ (live/replay/stub). Tests must run in replay/stub.
+9. Never send raw syllabus text, uploads or extra student data to OpenAI.
+10. Do not run shell commands that reach systems other than our own, publish packages, or push to
+    registries.
+
+## Review gate
+Every AI-authored change is reviewed by a human team member (the module owner where possible) before
+it merges. The PR template asks which assistant was used and what it touched.
