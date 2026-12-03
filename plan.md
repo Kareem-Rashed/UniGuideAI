@@ -53,7 +53,7 @@ Rules for every day:
 
 ### Day 1 — Thu 3 Dec · Base + contracts frozen
 - [x] Repo, `IMPLEMENTATION.md`, decisions log *(Kareem)*
-- [ ] **Base scaffold** committed: repo layout, compose with 4 networks, Dockerfiles, FastAPI skeleton, Next.js skeleton, DB schema v0 + roles + RLS, contracts as code, `models.lock.yaml`, CI skeleton, rules file, PR template *(Kareem, today)*
+- [x] **Base scaffold** committed: repo layout, compose with 4 networks, Dockerfiles, FastAPI skeleton, Next.js skeleton, DB schema v0 + roles + RLS, contracts as code, `models.lock.yaml`, CI skeleton, rules file, PR template *(Kareem, today)*
 - [ ] Everyone reviews `backend/app/contracts/` and `db/migrations/001_schema.sql` tonight. **Contracts freeze at end of Day 1**; changes after that need team agreement.
 
 ### Day 2 — Fri 4 Dec · Each module stands up on stubs
