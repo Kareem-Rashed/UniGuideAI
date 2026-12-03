@@ -1,4 +1,4 @@
 # Test-only dependencies (never in the runtime image).
 -c requirements.lock
-pytest==8.3.3             # admitted 2026-12-03
+pytest==9.2.0              # admitted 2026-12-03; 8.3.3 had PYSEC-2026-1845
 # httpx (TestClient) comes from requirements.lock via openai
