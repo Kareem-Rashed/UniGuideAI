@@ -1,0 +1,136 @@
+# UniGuide AI — local deployment (M1 §2.1). Owner: Mostafa.
+# Four segmented networks; only net_edge (and the Mailpit UI network) reach the host.
+# All images pinned by digest (C-03, T-14). Secrets only from .env (git-ignored; see .env.example).
+
+x-hardened: &hardened
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]   # Docker's default seccomp profile stays on
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 256
+  restart: unless-stopped
+
+networks:
+  net_edge: {}                     # browser <-> frontend (BFF) <-> backend
+  net_app:  { internal: true }     # backend <-> qllm-worker (TB-4); no route out
+  net_data: { internal: true }     # backend/mail-mcp <-> postgres
+  net_mcp:  { internal: true }     # Tool dispatch <-> mail-mcp <-> Mailpit (TB-7)
+  net_mailui: {}                   # Mailpit web UI on 127.0.0.1 only, for the demo
+
+volumes:
+  pgdata: {}
+
+services:
+  frontend:
+    <<: *hardened
+    build: ./frontend
+    networks: [net_edge]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      BACKEND_URL: http://backend:8000
+      SESSION_SECRET: ${SESSION_SECRET:?set in .env}
+    mem_limit: 512m
+    depends_on: [backend]
+
+  backend:
+    <<: *hardened
+    build: ./backend
+    networks: [net_edge, net_app, net_data, net_mcp]
+    # Not published to the host: reachable only through the BFF (decision 10).
+    environment:
+      UNIGUIDE_ENV: ${UNIGUIDE_ENV:-dev}
+      LLM_MODE: ${LLM_MODE:-stub}
+      LLM_SPEND_CEILING_USD: ${LLM_SPEND_CEILING_USD:-0}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DB_HOST: postgres
+      DB_NAME: uniguide
+      DB_PASSWORD_DISPATCH_RW: ${DB_PASSWORD_DISPATCH_RW:?set in .env}
+      DB_PASSWORD_RETRIEVER: ${DB_PASSWORD_RETRIEVER:?set in .env}
+      DB_PASSWORD_INDEXER: ${DB_PASSWORD_INDEXER:?set in .env}
+      DB_PASSWORD_CATALOG_ADMIN: ${DB_PASSWORD_CATALOG_ADMIN:?set in .env}
+      DB_PASSWORD_ADVISOR_RW: ${DB_PASSWORD_ADVISOR_RW:?set in .env}
+      DB_PASSWORD_AUDIT_APPEND: ${DB_PASSWORD_AUDIT_APPEND:?set in .env}
+      DB_PASSWORD_FLAG_ADMIN: ${DB_PASSWORD_FLAG_ADMIN:?set in .env}
+      DB_PASSWORD_INGEST_WRITER: ${DB_PASSWORD_INGEST_WRITER:?set in .env}
+      CAPABILITY_SIGNING_KEY: ${CAPABILITY_SIGNING_KEY:?set in .env}
+      MCP_HMAC_KEY: ${MCP_HMAC_KEY:?set in .env}
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./models/cache:/models:ro
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  qllm-worker:
+    <<: *hardened
+    build: ./qllm_worker
+    networks: [net_app]            # internal only: no internet, no DB, no MCP (TB-4, C-08)
+    # No secrets in this service's environment, by design (invariant 4).
+    environment:
+      QLLM_MODE: ${QLLM_MODE:-stub}
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./models/cache:/models:ro
+    mem_limit: 6g
+    cpus: 4
+
+  mail-mcp:
+    <<: *hardened
+    build: ./mail_mcp
+    networks: [net_mcp, net_data]  # D4 recipient lookup; SMTP only to Mailpit
+    environment:
+      MCP_HMAC_KEY: ${MCP_HMAC_KEY:?set in .env}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      DB_HOST: postgres
+      DB_PASSWORD_MAIL_READER: ${DB_PASSWORD_MAIL_READER:-}
+    mem_limit: 256m
+
+  mailpit:
+    image: axllent/mailpit:v1.21.4@sha256:118232ebacd935ed78db3b0844e046ff8cabd58afb8eb04b581ef1765dc0df7c  # SF-04
+    networks: [net_mcp, net_mailui]
+    ports: ["127.0.0.1:8025:8025"]   # web UI to inspect captured mail; SMTP (1025) stays internal
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=32m"]
+    mem_limit: 128m
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:0.7.4-pg16@sha256:7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10  # SF-02
+    networks: [net_data]
+    # The official entrypoint starts as root only to chown the data dir, then drops to the
+    # postgres user. Not read_only: it needs its data volume and run dir.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: uniguide
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      DB_PASSWORD_INGEST_WRITER: ${DB_PASSWORD_INGEST_WRITER}
+      DB_PASSWORD_CATALOG_ADMIN: ${DB_PASSWORD_CATALOG_ADMIN}
+      DB_PASSWORD_INDEXER: ${DB_PASSWORD_INDEXER}
+      DB_PASSWORD_RETRIEVER: ${DB_PASSWORD_RETRIEVER}
+      DB_PASSWORD_DISPATCH_RW: ${DB_PASSWORD_DISPATCH_RW}
+      DB_PASSWORD_ADVISOR_RW: ${DB_PASSWORD_ADVISOR_RW}
+      DB_PASSWORD_AUDIT_APPEND: ${DB_PASSWORD_AUDIT_APPEND}
+      DB_PASSWORD_FLAG_ADMIN: ${DB_PASSWORD_FLAG_ADMIN}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "uniguide"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
