@@ -21,7 +21,9 @@ export interface Session {
 export const COOKIE = "ug_sid";
 export const SESSION_TTL_MS = 30 * 60 * 1000;
 
-const store = new Map<string, Session>();
+// On globalThis so every API route bundle (and dev hot reloads) share one store.
+const g = globalThis as typeof globalThis & { __ugSessions?: Map<string, Session> };
+const store = (g.__ugSessions ??= new Map<string, Session>());
 
 function secret(): Buffer {
   const s = process.env.SESSION_SECRET;
