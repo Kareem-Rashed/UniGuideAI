@@ -1,0 +1,72 @@
+// Dev SSO sign-in (IMPLEMENTATION.md §6.7). Owner: Salma.
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useState, type FormEvent } from "react";
+import { IconShield, LogoMark } from "@/components/Icons";
+import ThemeToggle from "@/components/ThemeToggle";
+import { errorText, type SessionInfo } from "@/lib/api-types";
+import { api, homeFor } from "@/lib/client";
+
+const POINTS = [
+  "Answers come from the official NVTU catalog and your own record only.",
+  "Registration rules are enforced by the university system, not by the AI.",
+  "Petitions are always decided by a human advisor.",
+];
+
+export default function Login() {
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await api<SessionInfo>("POST", "session", undefined, { username: username.trim().toLowerCase() });
+    setBusy(false);
+    if (r.ok && r.data) void router.replace(homeFor(r.data.role));
+    else setError(r.code === "E_AUTH" ? "We couldn't find that user." : errorText(r.code));
+  }
+
+  return (
+    <div className="auth">
+      <section className="auth-hero">
+        <div className="brand">
+          <LogoMark size={32} />
+          <div>
+            <div className="brand-name">UniGuide</div>
+            <div className="brand-sub">Nile Valley Technical University</div>
+          </div>
+        </div>
+        <div>
+          <h1>Plan your semester with an advisor that never sleeps.</h1>
+          <p>Ask about courses, check prerequisites, register for sections and file petitions, all in one conversation.</p>
+          <ul className="auth-points">
+            {POINTS.map((p) => (
+              <li key={p}><IconShield size={17} /><span>{p}</span></li>
+            ))}
+          </ul>
+        </div>
+        <p className="synthetic">Course project · all data is synthetic</p>
+      </section>
+      <section className="auth-form">
+        <ThemeToggle className="corner" />
+        <div className="auth-box">
+          <h2>Sign in</h2>
+          <p className="muted">Use your university account (development sign-in).</p>
+          <form onSubmit={submit}>
+            <div className="field">
+              <label htmlFor="u">Username</label>
+              <input id="u" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username"
+                maxLength={32} required autoFocus placeholder="e.g. malek" />
+            </div>
+            <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Continue"}</button>
+            {error && <p className="error" role="alert">{error}</p>}
+          </form>
+          <p className="auth-home"><Link href="/">← Back to home</Link></p>
+        </div>
+      </section>
+    </div>
+  );
+}

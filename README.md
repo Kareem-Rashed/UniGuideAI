@@ -19,6 +19,7 @@ make up        # build + start the stack
 - Portal: http://127.0.0.1:3000
 - Captured email (Mailpit): http://127.0.0.1:8025
 - The backend isn't published to the host. Only the Next.js BFF reaches it.
+- UI without the backend: `cd frontend && npm ci && npm run build && BACKEND_MODE=mock SESSION_SECRET=<32+ chars> npm start` (use a production build: `npm run dev` injects inline styles that the nonce CSP blocks). Mock users: `malek`, `nour` (students), `advisor1`, `admin1`, `admin2`. Mock mode does not implement the real controls; verification tests run against the real backend.
 
 The local models (Qwen2.5-1.5B-Instruct, bge-small-en-v1.5) are fetched and hash-verified with `make models`. That downloads about 3.2 GB into `models/cache/`, which is git-ignored. Services load them offline.
 
@@ -46,4 +47,4 @@ The local models (Qwen2.5-1.5B-Instruct, bge-small-en-v1.5) are fetched and hash
 - [docs/admission-log.md](docs/admission-log.md): the 3-point check for every new dependency.
 
 ## Security contact
-See the responsible-disclosure statement in `docs/` (to be added on Day 6).
+See the responsible-disclosure statement in [docs/disclosure.md](docs/disclosure.md) and the system card in [docs/system_card.md](docs/system_card.md).
