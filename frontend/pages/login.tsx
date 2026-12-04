@@ -1,9 +1,15 @@
 // Dev SSO sign-in (IMPLEMENTATION.md §6.7). Owner: Salma.
 import { useRouter } from "next/router";
 import { useState, type FormEvent } from "react";
-import type { SessionInfo } from "@/lib/api-types";
+import { IconShield, LogoMark } from "@/components/Icons";
+import { errorText, type SessionInfo } from "@/lib/api-types";
 import { api, homeFor } from "@/lib/client";
-import { errorText } from "@/lib/api-types";
+
+const POINTS = [
+  "Answers come from the official NVTU catalog and your own record only.",
+  "Registration rules are enforced by the university system, not by the AI.",
+  "Petitions are always decided by a human advisor.",
+];
 
 export default function Login() {
   const router = useRouter();
@@ -18,22 +24,45 @@ export default function Login() {
     const r = await api<SessionInfo>("POST", "session", undefined, { username: username.trim().toLowerCase() });
     setBusy(false);
     if (r.ok && r.data) void router.replace(homeFor(r.data.role));
-    else setError(r.code === "E_AUTH" ? "Unknown user." : errorText(r.code));
+    else setError(r.code === "E_AUTH" ? "We couldn't find that user." : errorText(r.code));
   }
 
   return (
-    <div className="shell">
-      <main className="content narrow">
-        <h1>UniGuide AI</h1>
-        <p className="muted">Nile Valley Technical University advising and registration. All data is synthetic.</p>
-        <form onSubmit={submit} className="card">
-          <label htmlFor="u">Username (dev sign-in)</label>
-          <input id="u" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username"
-            maxLength={32} required />
-          <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-          {error && <p className="error" role="alert">{error}</p>}
-        </form>
-      </main>
+    <div className="auth">
+      <section className="auth-hero">
+        <div className="brand">
+          <LogoMark size={32} />
+          <div>
+            <div className="brand-name">UniGuide</div>
+            <div className="brand-sub">Nile Valley Technical University</div>
+          </div>
+        </div>
+        <div>
+          <h1>Plan your semester with an advisor that never sleeps.</h1>
+          <p>Ask about courses, check prerequisites, register for sections and file petitions, all in one conversation.</p>
+          <ul className="auth-points">
+            {POINTS.map((p) => (
+              <li key={p}><IconShield size={17} /><span>{p}</span></li>
+            ))}
+          </ul>
+        </div>
+        <p className="synthetic">Course project · all data is synthetic</p>
+      </section>
+      <section className="auth-form">
+        <div className="auth-box">
+          <h2>Sign in</h2>
+          <p className="muted">Use your university account (development sign-in).</p>
+          <form onSubmit={submit}>
+            <div className="field">
+              <label htmlFor="u">Username</label>
+              <input id="u" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username"
+                maxLength={32} required autoFocus placeholder="e.g. malek" />
+            </div>
+            <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Continue"}</button>
+            {error && <p className="error" role="alert">{error}</p>}
+          </form>
+        </div>
+      </section>
     </div>
   );
 }
