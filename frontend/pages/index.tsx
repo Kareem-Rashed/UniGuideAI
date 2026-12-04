@@ -1,9 +1,14 @@
-// Student portal placeholder. Owner: Salma (chat, upload, drop confirm, petition status — plan.md Day 2+).
+// Entry: sends each role to its home page. Owner: Salma.
+import Layout from "@/components/Layout";
+import { useRouter } from "next/router";
+import { useEffect } from "react";
+import { homeFor, useSession } from "@/lib/client";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>UniGuide AI</h1>
-      <p>Nile Valley Technical University advising and registration. All data is synthetic.</p>
-    </main>
-  );
+  const router = useRouter();
+  const session = useSession();
+  useEffect(() => {
+    if (session) void router.replace(homeFor(session.role));
+  }, [session, router]);
+  return <Layout session={null} title="UniGuide AI">{null}</Layout>;
 }
