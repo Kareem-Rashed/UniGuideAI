@@ -41,6 +41,8 @@ th { background: #eef1f5; font-weight: 600; }
 .badge.open, .badge.pending { color: var(--warn); }
 .badge.approved, .badge.parsed, .badge.applied, .badge.ok { color: var(--ok); }
 .badge.rejected, .badge.failed, .badge.on { color: var(--bad); }
+label.inline { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
+label.inline input { width: auto; margin: 0; }
 .untrusted { white-space: pre-wrap; word-break: break-word; background: #fafafa; border-left: 3px solid var(--line); padding: 6px 10px; margin: 4px 0; }
 
 /* chat */
