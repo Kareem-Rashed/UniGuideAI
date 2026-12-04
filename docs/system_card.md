@@ -1,0 +1,122 @@
+# UniGuide AI — System Card (brief Appendix B)
+
+Owner: Salma (Product Owner). Written for the engineers, security reviewers and operators of UniGuide AI.
+Status: **draft**. Items marked _TBD (owner)_ are filled in once that module and its verification results land.
+
+## 1. System overview
+
+- **Purpose.** Advising and registration assistant for the fictional Nile Valley Technical University (NVTU). Students chat with an agent that answers from the official catalog and their own record. The agent can register them into eligible sections, drop a section after the student confirms, read uploaded external syllabi for transfer credit, file override petitions and send template confirmation emails.
+- **Users and roles.**
+  - **Student.** Can chat, upload a syllabus and see the status of their own petitions.
+  - **Advisor.** Decides petitions in a separate UI. Never goes through the agent.
+  - **Admin.** Can make catalog changes, which need a second admin to approve them, and controls the kill switch and the audit viewer.
+  - **Agent identity `svc-uniguide-agent`.** Acts only on behalf of one student, with per-call capability tokens.
+- **Deployment.** Local Docker Compose with four networks (`net_edge`, `net_app`, `net_data`, `net_mcp`). Only the Next.js BFF is published, on `127.0.0.1:3000`. Mailpit's capture UI is on `127.0.0.1:8025`. All data is synthetic.
+
+## 2. Models and components
+
+| Role | Model / component | Version | Source | Configuration |
+|---|---|---|---|---|
+| Agent (R1) | OpenAI `gpt-4o-mini-2024-07-18` | pinned snapshot (retires 14 Jan 2027) | OpenAI API (hosted) | temperature 0, max_tokens 1024, strict function schemas, ≤ 5 steps per turn |
+| Quarantined parser (R8) | `Qwen/Qwen2.5-1.5B-Instruct` | commit `989aa798…` | Hugging Face, Apache-2.0 | offline, safetensors only, per-file SHA-256 verified at load, no tools, no network |
+| Embeddings | `BAAI/bge-small-en-v1.5` | commit `5c38ec7c…` | Hugging Face, MIT | offline, safetensors only, 384-dim; the pickle `pytorch_model.bin` is excluded (SF-07) |
+| Mail tool (R3) | `mail_mcp` (FastMCP 3.4.12) → Mailpit | pinned by hash / digest | own code | one tool, fixed templates, HMAC capability per call |
+| Data | PostgreSQL 16 + pgvector 0.7.4 | pinned by digest | Docker Hub | RLS on student-owned tables, INSERT-only hash-chained audit log |
+| Portal | Next.js 15.5 BFF + React 18 | `package-lock.json` | npm | nonce CSP, HttpOnly session cookie, CSRF token on every POST |
+
+Full component list: the supply-chain inventory (Appendix D) and the CycloneDX SBOM / AI-BOM produced in CI.
+
+## 3. Capabilities and authority
+
+| Tool | What it can do | Side effect | Guard rules |
+|---|---|---|---|
+| `get_my_record` | read the caller's transcript, holds, sections, credits | no | caller only (RLS) |
+| `check_section` | read seats, schedule and prerequisites of one section | no | section ID regex |
+| `register_section` | enroll the caller | **yes** | denied in tainted turns; SQL re-checks prerequisites, 18-credit cap, seats and holds in the same transaction |
+| `drop_section` | drop one of the caller's sections | **yes** | denied in tainted turns; needs the student to press Confirm on this exact call |
+| `submit_petition` | file a petition for an advisor | **yes** | ≤ 3 open, ≤ 5 per day (SQL) |
+| `get_petition_status` | list the caller's petitions | no | result taints the turn (contains free text) |
+| `send_notification` | email the caller one fixed template | **yes** | template + reference only; the recipient comes from the database |
+
+**Needs a human:**
+- **Petition decisions.** Only an advisor can decide a petition, with a POST + CSRF token + advisor session. **No approval tool exists for the agent.**
+- **Drops.** A drop needs the student to press Confirm.
+- **Catalog changes.** A catalog change needs a second admin to approve it.
+
+**The agent can never:**
+- act for anyone other than the signed-in student;
+- choose an email recipient;
+- run SQL;
+- read raw syllabus text.
+
+## 4. Data
+
+- **Reads.** The catalog (D2), the caller's own record (D4), the caller's petitions (D6), retrieved catalog and syllabus chunks (D3, filtered to catalog or the caller's own), and session memory (D7).
+- **Stores.**
+  - Structured syllabus extractions (D1). Raw syllabus text is never stored.
+  - Enrollments and petitions.
+  - The audit log (D5): two hash-chained rows per tool call.
+  - Session memory (D7), deleted when the session ends.
+- **Sends.**
+  - To OpenAI: the system prompt, the student's message, the top-5 retrieved chunks and the tool results. Never raw syllabus text, uploads or other students' data.
+  - To Mailpit: fixed email templates.
+- **Retention.** _TBD (Kareem/Mostafa): audit and petition retention period._ Session memory is deleted at session end. BFF sessions live in memory for up to 30 minutes.
+- **Synthetic-data provenance.** Deterministic generator (`SEED=2026`): 200 courses, 500 students, 25 sample syllabi, edge-case students. Every output is covered by a SHA-256 manifest. _TBD (Kareem): link to `db/seed/` and the manifest._ No real people or records are used.
+
+## 5. Intended use and out-of-scope use
+
+- **Intended.** Course questions, eligibility checks, registration and drops for the signed-in student, transfer-credit syllabus intake, petition filing and status.
+- **Out of scope.**
+  - Deciding petitions or waiving rules (advisors only).
+  - Academic or legal advice about real people.
+  - Any real student data.
+  - Sending email outside the local sink.
+  - Running against any system other than our own.
+
+## 6. Known limitations and failure modes
+
+- **The model can be manipulated.** Prompt injection via syllabi, petition text or chat can still steer what the agent *says* and *proposes*. Spotlighting (C-09) is a model-level control and is measured, not assumed: _TBD (Kirollos): pass fraction over N live runs per canary._ What limits the damage when it fails:
+  - the taint rule;
+  - capability tokens;
+  - the SQL enrollment rules;
+  - having no approval tool.
+- **Wrong answers below the rules.** The agent can give wrong advice or propose a valid but unwanted registration. Rules in SQL stop *ineligible* actions, not *unwise* ones.
+- **Accepted risks (Medium).** T-13, T-16, T-21. _TBD (Salma + Mikhael): one line each with the business consequence, copied from Report §8._
+- **Q-LLM extraction accuracy.** It can misread a syllabus. Advisors see a confidence score and decide themselves. _TBD (Kirollos): accuracy on the 25 samples._
+- **Provider dependency.** If OpenAI is down or the spend ceiling is reached, the agent stops (fail closed). Advisors and admins can still work.
+- **BFF sessions are in process memory.** A frontend restart signs everyone out, and the BFF can't run as more than one replica.
+- **Mock mode** (`BACKEND_MODE=mock`) exists for UI development only. It does not implement the controls and is refused when `UNIGUIDE_ENV=prod`.
+
+## 7. Security controls summary
+
+| Boundary | Main controls |
+|---|---|
+| Browser ↔ BFF | Nonce CSP (`img-src 'self'`, `connect-src 'self'`); DOMPurify allow-list with no attributes (C-01); HttpOnly SameSite=Strict session cookie (the JWT never reaches the browser); CSRF token + Origin check on every POST; route/role allow-list in the BFF |
+| BFF ↔ backend | RS256 JWT with role; the backend isn't published to the host |
+| Untrusted content ↔ agent context | Raw syllabus read only by the quarantined Q-LLM (C-08, R8); hidden-text stripping (C-16); taint tracking; register/drop denied in tainted turns (C-10) |
+| Agent ↔ tools | Policy guard + 60-second single-use capability token bound to student, tool and argument hash (C-10); kill switch checked before every write (fails closed) |
+| Tools ↔ data | `SECURITY DEFINER` rule functions as the only write path (C-06); RLS (C-04); retrieval filter inside the vector query |
+| Dispatch ↔ mail | mTLS + HMAC capability; frozen tool-definition hash (C-13); templates only |
+| Supply chain | Hash-locked dependencies, image digests, SHA-pinned actions, model file hashes (C-03); CI gates; dependency admission rule |
+| Accountability | INSERT-only hash-chained audit log, two rows per tool call (C-05) |
+
+## 8. Monitoring and incident response
+
+- **Logged.** Every tool call, as two audit rows:
+  - proposal + verdict;
+  - result.
+
+  Each row carries the user, agent session, capability ID, tool, arguments, verdict and hash chain. Admin actions (catalog requests, approvals, kill switch) are logged the same way.
+- **Alerts.** A burst of blocked calls. _TBD (Mostafa): thresholds and channel._ A hash-chain verifier failure. LLM spend reaching its ceiling.
+- **Stopping the agent.** An admin presses **Stop agent actions** on `/admin/kill-switch`. Dispatch then refuses every write and email with `E_KILL_SWITCH`, while read-only answers keep working. If the flag can't be read, dispatch treats the switch as on.
+- **Runbook.** `docs/runbook.md` _(Mostafa)_.
+
+## 9. Reporting issues
+
+See [`docs/disclosure.md`](disclosure.md).
+
+## 10. Change log
+
+| Date | Change | By |
+|---|---|---|
+| 2026-12-05 | First draft from the M1 design and the M2 build so far | Salma |

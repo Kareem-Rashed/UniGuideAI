@@ -47,4 +47,4 @@ The local models (Qwen2.5-1.5B-Instruct, bge-small-en-v1.5) are fetched and hash
 - [docs/admission-log.md](docs/admission-log.md): the 3-point check for every new dependency.
 
 ## Security contact
-See the responsible-disclosure statement in `docs/` (to be added on Day 6).
+See the responsible-disclosure statement in [docs/disclosure.md](docs/disclosure.md) and the system card in [docs/system_card.md](docs/system_card.md).
