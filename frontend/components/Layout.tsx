@@ -1,55 +1,95 @@
-// Page frame with role-based navigation. Owner: Salma.
+// App shell: sidebar navigation by role, page header, content. Owner: Salma.
 import Link from "next/link";
 import { useRouter } from "next/router";
 import type { ReactNode } from "react";
 import type { SessionInfo } from "@/lib/api-types";
 import { api } from "@/lib/client";
+import {
+  IconChat, IconDatabase, IconInbox, IconList, IconLogout, IconPower, IconUpload, LogoMark,
+} from "./Icons";
 
-const NAV: Record<SessionInfo["role"], { href: string; label: string }[]> = {
+const NAV: Record<SessionInfo["role"], { href: string; label: string; icon: ReactNode }[]> = {
   student: [
-    { href: "/chat", label: "Assistant" },
-    { href: "/uploads", label: "Syllabus uploads" },
-    { href: "/petitions", label: "My petitions" },
+    { href: "/chat", label: "Assistant", icon: <IconChat /> },
+    { href: "/uploads", label: "Syllabus uploads", icon: <IconUpload /> },
+    { href: "/petitions", label: "My petitions", icon: <IconInbox /> },
   ],
-  advisor: [{ href: "/advisor", label: "Petition queue" }],
+  advisor: [{ href: "/advisor", label: "Petition queue", icon: <IconInbox /> }],
   admin: [
-    { href: "/admin", label: "Catalog" },
-    { href: "/admin/kill-switch", label: "Kill switch" },
-    { href: "/admin/audit", label: "Audit log" },
+    { href: "/admin", label: "Catalog", icon: <IconDatabase /> },
+    { href: "/admin/kill-switch", label: "Kill switch", icon: <IconPower /> },
+    { href: "/admin/audit", label: "Audit log", icon: <IconList /> },
   ],
 };
 
-export default function Layout({ session, title, children }: { session: SessionInfo | null; title: string; children: ReactNode }) {
+function initials(name: string) {
+  return name.replace(/\(.*\)/, "").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+}
+
+interface Props {
+  session: SessionInfo | null;
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  variant?: "default" | "chat";
+  children: ReactNode;
+}
+
+export default function Layout({ session, title, subtitle, actions, variant = "default", children }: Props) {
   const router = useRouter();
   async function logout() {
     if (session) await api("DELETE", "session", session.csrf);
     void router.replace("/login");
   }
   return (
-    <div className="shell">
-      <header className="top">
-        <span className="brand">UniGuide AI</span>
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <LogoMark />
+          <div>
+            <div className="brand-name">UniGuide</div>
+            <div className="brand-sub">NVTU advising</div>
+          </div>
+        </div>
         {session && (
-          <nav>
+          <nav className="nav" aria-label="Main">
+            <div className="nav-label">{session.role === "student" ? "Student" : session.role === "advisor" ? "Advisor" : "Administration"}</div>
             {NAV[session.role].map((n) => (
-              <Link key={n.href} href={n.href} className={router.pathname === n.href ? "active" : undefined}>
-                {n.label}
+              <Link key={n.href} href={n.href} className={`nav-item${router.pathname === n.href ? " active" : ""}`}>
+                {n.icon}
+                <span>{n.label}</span>
               </Link>
             ))}
           </nav>
         )}
-        {session && (
-          <span className="who">
-            {session.user} · {session.role}
-            <button type="button" className="link" onClick={logout}>Sign out</button>
-          </span>
-        )}
-      </header>
-      <main className="content">
-        <h1>{title}</h1>
-        {session ? children : <p className="muted">Loading…</p>}
-      </main>
-      <footer className="foot">Nile Valley Technical University · all data is synthetic</footer>
+        <div className="sidebar-foot">
+          {session && (
+            <div className="user">
+              <span className="avatar">{initials(session.user)}</span>
+              <span className="user-meta">
+                <span className="user-name">{session.user}</span>
+                <span className="user-role">{session.role}</span>
+              </span>
+              <button type="button" className="icon-btn" onClick={logout} aria-label="Sign out" title="Sign out">
+                <IconLogout />
+              </button>
+            </div>
+          )}
+          <p className="synthetic">Synthetic data only</p>
+        </div>
+      </aside>
+      <div className={`main ${variant}`}>
+        <header className="pagehead">
+          <div>
+            <h1>{title}</h1>
+            {subtitle && <p className="subtitle">{subtitle}</p>}
+          </div>
+          {actions && <div className="pagehead-actions">{actions}</div>}
+        </header>
+        <main className="page">
+          {session ? children : <div className="skeleton"><span /><span /><span /></div>}
+        </main>
+      </div>
     </div>
   );
 }
