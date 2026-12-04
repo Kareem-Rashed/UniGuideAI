@@ -44,6 +44,12 @@ export interface UploadItem {
 }
 
 export type PetitionKind = "prereq_waiver" | "overload" | "closed_section";
+export const KIND_LABEL: Record<PetitionKind, string> = {
+  prereq_waiver: "Prerequisite waiver",
+  overload: "Credit overload",
+  closed_section: "Closed section",
+};
+
 export type PetitionStatus = "open" | "approved" | "rejected";
 
 export interface PetitionItem {

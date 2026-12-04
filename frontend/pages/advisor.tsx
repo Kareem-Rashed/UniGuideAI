@@ -3,27 +3,34 @@
 // The student's justification is untrusted free text and is shown as plain escaped text.
 // The syllabus comparison is built from structured extraction fields, never from model prose.
 import { useCallback, useState } from "react";
+import { IconInbox, IconRefresh, IconShield } from "@/components/Icons";
 import Layout from "@/components/Layout";
-import { errorText, type AdvisorPetition, type Items } from "@/lib/api-types";
+import { errorText, KIND_LABEL, type AdvisorPetition, type Items } from "@/lib/api-types";
 import { api, useLoader, useSession } from "@/lib/client";
 
-const KIND: Record<AdvisorPetition["kind"], string> = {
-  prereq_waiver: "Prerequisite waiver",
-  overload: "Credit overload",
-  closed_section: "Closed section",
-};
+function meterClass(v: number) {
+  return `meter w${Math.min(100, Math.max(0, Math.round(v * 10) * 10))}`;
+}
 
 function Comparison({ c }: { c: NonNullable<AdvisorPetition["comparison"]> }) {
   return (
-    <table>
-      <tbody>
-        <tr><th>External course</th><td>{c.external_course_code}</td></tr>
-        <tr><th>Credit hours</th><td>{c.credit_hours}</td></tr>
-        <tr><th>Matched topics</th><td>{c.matched_topics.join(", ") || "—"}</td></tr>
-        <tr><th>Missing topics</th><td>{c.missing_topics.join(", ") || "—"}</td></tr>
-        <tr><th>Extraction confidence</th><td>{Math.round(c.match_confidence * 100)}%</td></tr>
-      </tbody>
-    </table>
+    <div>
+      <p className="caption"><IconShield size={14} />Syllabus comparison · structured fields from the isolated parser</p>
+      <div className="table-wrap">
+        <table className="kv">
+          <tbody>
+            <tr><th>External course</th><td>{c.external_course_code}</td></tr>
+            <tr><th>Credit hours</th><td className="num">{c.credit_hours}</td></tr>
+            <tr><th>Matched topics</th><td>{c.matched_topics.map((t) => <span key={t} className="tag">{t}</span>)}</td></tr>
+            <tr><th>Missing topics</th><td>{c.missing_topics.length ? c.missing_topics.map((t) => <span key={t} className="tag">{t}</span>) : "—"}</td></tr>
+            <tr>
+              <th>Extraction confidence</th>
+              <td>{Math.round(c.match_confidence * 100)}%<div className={meterClass(c.match_confidence)}><span /></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -42,29 +49,36 @@ function PetitionCard({ p, csrf, onDone }: { p: AdvisorPetition; csrf: string; o
   }
 
   return (
-    <div className="card">
-      <h2>
-        P{p.petition_id} · {p.course_code} · {KIND[p.kind]} <span className={`badge ${p.status}`}>{p.status}</span>
-      </h2>
-      <p className="muted">Student {p.student} · filed {new Date(p.created_at).toLocaleString()}</p>
-      <label>Student justification (as written, not verified)</label>
-      <div className="untrusted">{p.justification}</div>
-      {p.comparison && (
-        <>
-          <label>Syllabus comparison (structured fields from the isolated parser)</label>
-          <Comparison c={p.comparison} />
-        </>
-      )}
+    <article className="card petition">
+      <header className="petition-head">
+        <div className="petition-title">
+          <span className="petition-id">P{p.petition_id}</span>
+          <h2>{p.course_code} · {KIND_LABEL[p.kind]}</h2>
+          <span className={`badge ${p.status}`}>{p.status}</span>
+        </div>
+        <span className="muted">Student {p.student} · {new Date(p.created_at).toLocaleDateString()}</span>
+      </header>
+      <div className="petition-body">
+        <div>
+          <p className="caption">Student justification · as written, not verified</p>
+          <div className="untrusted">{p.justification}</div>
+        </div>
+        {p.comparison ? <Comparison c={p.comparison} /> : <p className="muted">No syllabus attached to this petition.</p>}
+      </div>
       {p.status === "open" && (
-        <>
-          <label htmlFor={`n${p.petition_id}`}>Note to the student (optional)</label>
-          <textarea id={`n${p.petition_id}`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className="primary" disabled={busy} onClick={() => decide("approved")}>Approve</button>
-          <button type="button" className="danger" disabled={busy} onClick={() => decide("rejected")}>Reject</button>
-          {error && <p className="error" role="alert">{error}</p>}
-        </>
+        <footer className="petition-foot">
+          <div className="field" >
+            <label htmlFor={`n${p.petition_id}`}>Note to the student (optional)</label>
+            <textarea id={`n${p.petition_id}`} rows={1} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <div className="btn-row">
+            <button type="button" onClick={() => decide("rejected")} disabled={busy}>Reject</button>
+            <button type="button" className="primary" onClick={() => decide("approved")} disabled={busy}>Approve</button>
+          </div>
+        </footer>
       )}
-    </div>
+      {error && <div className="notice bad" role="alert">{error}</div>}
+    </article>
   );
 }
 
@@ -73,16 +87,24 @@ export default function Advisor() {
   const load = useCallback(() => api<Items<AdvisorPetition>>("GET", "advisor/petitions"), []);
   const { result, reload } = useLoader(load, !!session);
   const [showDecided, setShowDecided] = useState(false);
-  const items = (result?.data?.items ?? []).filter((p) => showDecided || p.status === "open");
+  const all = result?.data?.items ?? [];
+  const items = all.filter((p) => showDecided || p.status === "open");
   return (
-    <Layout session={session} title="Petition queue">
-      <p className="muted">
+    <Layout session={session} title="Petition queue"
+      subtitle="Only advisors can approve or reject. The assistant can file petitions but never decide them."
+      actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
+      <div className="stats">
+        <div className="stat"><div className="stat-label">Waiting</div><div className="stat-value">{all.filter((p) => p.status === "open").length}</div></div>
+        <div className="stat"><div className="stat-label">Approved</div><div className="stat-value">{all.filter((p) => p.status === "approved").length}</div></div>
+        <div className="stat"><div className="stat-label">Rejected</div><div className="stat-value">{all.filter((p) => p.status === "rejected").length}</div></div>
+      </div>
+      <div className="toolbar">
         <label className="inline">
-          <input type="checkbox" checked={showDecided} onChange={(e) => setShowDecided(e.target.checked)} /> Show decided petitions
+          <input type="checkbox" checked={showDecided} onChange={(e) => setShowDecided(e.target.checked)} />Show decided petitions
         </label>
-      </p>
-      {result && !result.ok && <p className="error">{errorText(result.code)}</p>}
-      {result?.ok && items.length === 0 && <p className="muted">No petitions waiting.</p>}
+      </div>
+      {result && !result.ok && <div className="notice bad">{errorText(result.code)}</div>}
+      {result?.ok && items.length === 0 && <div className="card empty"><IconInbox />Nothing waiting. You're all caught up.</div>}
       {session && items.map((p) => <PetitionCard key={p.petition_id} p={p} csrf={session.csrf} onDone={() => void reload()} />)}
     </Layout>
   );

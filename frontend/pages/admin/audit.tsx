@@ -2,9 +2,12 @@
 // Arguments may contain untrusted text (petition justifications, section IDs typed by students):
 // shown as escaped plain text only.
 import { useCallback, useState } from "react";
+import { IconList, IconRefresh } from "@/components/Icons";
 import Layout from "@/components/Layout";
 import { errorText, type AuditRow, type Items } from "@/lib/api-types";
 import { api, useLoader, useSession } from "@/lib/client";
+
+const verdictClass = (v: string) => (/deny|rejected|on/.test(v) ? "rejected" : /allow|applied|approved|off/.test(v) ? "ok" : "pending");
 
 export default function Audit() {
   const session = useSession(["admin"]);
@@ -12,36 +15,42 @@ export default function Audit() {
   const { result, reload } = useLoader(load, !!session);
   const [filter, setFilter] = useState("");
   const f = filter.trim().toLowerCase();
-  const items = (result?.data?.items ?? []).filter((r) =>
-    !f || [r.actor, r.tool, r.verdict, r.code].some((v) => v.toLowerCase().includes(f)));
+  const all = result?.data?.items ?? [];
+  const items = all.filter((r) => !f || [r.actor, r.tool, r.verdict, r.code].some((v) => v.toLowerCase().includes(f)));
   return (
-    <Layout session={session} title="Audit log">
-      <div className="row">
-        <input aria-label="Filter" placeholder="Filter by actor, tool, verdict or code" value={filter}
-          onChange={(e) => setFilter(e.target.value)} />
-        <button type="button" onClick={() => void reload()}>Refresh</button>
+    <Layout session={session} title="Audit log"
+      subtitle="Every tool call and admin action, append-only and hash-chained."
+      actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
+      <div className="stats">
+        <div className="stat"><div className="stat-label">Entries</div><div className="stat-value">{all.length}</div></div>
+        <div className="stat"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => r.code !== "OK").length}</div></div>
       </div>
-      {result && !result.ok && <p className="error">{errorText(result.code)}</p>}
-      <table>
-        <thead>
-          <tr><th>#</th><th>Time</th><th>Actor</th><th>Tool</th><th>Verdict</th><th>Code</th><th>Arguments</th><th>Hash</th></tr>
-        </thead>
-        <tbody>
-          {items.length === 0 && <tr><td colSpan={8} className="muted">No entries.</td></tr>}
-          {items.map((r) => (
-            <tr key={r.id}>
-              <td>{r.id}</td>
-              <td>{new Date(r.ts).toLocaleString()}</td>
-              <td>{r.actor}</td>
-              <td>{r.tool}</td>
-              <td>{r.verdict}</td>
-              <td>{r.code}</td>
-              <td><code className="untrusted">{r.args}</code></td>
-              <td><code>{r.hash.slice(0, 12)}</code></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="toolbar">
+        <input aria-label="Filter" placeholder="Filter by actor, tool, verdict or code" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </div>
+      {result && !result.ok && <div className="notice bad">{errorText(result.code)}</div>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Time</th><th>Actor</th><th>Tool</th><th>Verdict</th><th>Code</th><th>Arguments</th><th>Hash</th></tr>
+          </thead>
+          <tbody>
+            {items.length === 0 && <tr><td colSpan={8} className="empty"><IconList />No entries.</td></tr>}
+            {items.map((r) => (
+              <tr key={r.id}>
+                <td className="num">{r.id}</td>
+                <td className="muted">{new Date(r.ts).toLocaleTimeString()}</td>
+                <td>{r.actor}</td>
+                <td><code>{r.tool}</code></td>
+                <td><span className={`badge ${verdictClass(r.verdict)}`}>{r.verdict}</span></td>
+                <td><code>{r.code}</code></td>
+                <td><code className="untrusted">{r.args}</code></td>
+                <td><code className="muted">{r.hash.slice(0, 10)}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Layout>
   );
 }
