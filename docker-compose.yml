@@ -29,6 +29,9 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     environment:
       BACKEND_URL: http://backend:8000
+      # live (default) or mock: mock answers from frontend/lib/server/mock.ts, refused when UNIGUIDE_ENV=prod.
+      BACKEND_MODE: ${BACKEND_MODE:-live}
+      UNIGUIDE_ENV: ${UNIGUIDE_ENV:-dev}
       SESSION_SECRET: ${SESSION_SECRET:?set in .env}
     mem_limit: 512m
     depends_on: [backend]

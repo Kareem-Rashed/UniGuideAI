@@ -1,0 +1,220 @@
+// Mock backend for BACKEND_MODE=mock (plan.md: "build against mocks first"). Owner: Salma.
+// Synthetic data only (brief §3.1). Nothing here is reachable when BACKEND_MODE=live.
+// It imitates the backend's shapes and fixed error codes; it does NOT implement the real controls
+// (guard, SQL rules, RLS, audit chain). Verification tests must run against the real backend.
+import { randomBytes } from "node:crypto";
+import type {
+  AdvisorPetition, AuditRow, CatalogRequest, ChatReply, KillSwitchState, PetitionItem, ToolEvent, UploadItem,
+} from "../api-types";
+import type { BackendReply, LoginResult } from "./backend";
+
+const USERS: Record<string, Omit<LoginResult, "jwt">> = {
+  malek: { role: "student", user: "Malek (2026001)" },
+  nour: { role: "student", user: "Nour (2026002)" },
+  advisor1: { role: "advisor", user: "Advisor 1" },
+  admin1: { role: "admin", user: "Admin 1" },
+  admin2: { role: "admin", user: "Admin 2" },
+};
+
+export function mockLogin(username: string): LoginResult | null {
+  const u = USERS[username];
+  return u ? { ...u, jwt: `mock.${username}` } : null;
+}
+
+// ------------------------------------------------------------------ state
+
+// State lives on globalThis so every API route bundle and dev hot reloads share it.
+type Section = { course: string; capacity: number; taken: number; schedule: string };
+type MockPetition = AdvisorPetition & { owner: string; advisor_note: string | null };
+
+function initState() {
+  return {
+    SECTIONS: {
+      "CSCE-3401-01": { course: "CSCE-3401", capacity: 30, taken: 12, schedule: "Sun/Tue 10:00-11:30" },
+      "CSCE-4502-01": { course: "CSCE-4502", capacity: 25, taken: 25, schedule: "Mon/Wed 12:00-13:30" },
+      "MATH-2301-02": { course: "MATH-2301", capacity: 40, taken: 31, schedule: "Sun/Tue 14:00-15:30" },
+    } as Record<string, Section>,
+    enrolled: { malek: new Set(["MATH-2301-02"]), nour: new Set<string>() } as Record<string, Set<string>>,
+    confirms: new Map<string, { user: string; section: string }>(),
+    uploads: {} as Record<string, UploadItem[]>,
+    petitions: [
+      { petition_id: 1, owner: "malek", student: "2026001", course_code: "CSCE-4502", kind: "closed_section",
+        status: "open", justification: "I need this section to graduate on time.", created_at: "2026-12-01T09:00:00Z",
+        comparison: null, advisor_note: null },
+      { petition_id: 2, owner: "malek", student: "2026001", course_code: "CSCE-3401", kind: "prereq_waiver",
+        status: "open", justification: "I took an equivalent course elsewhere (syllabus uploaded).",
+        created_at: "2026-12-02T11:30:00Z", advisor_note: null,
+        comparison: { external_course_code: "SEC 201", credit_hours: 3, matched_topics: ["T004", "T011", "T017"],
+          missing_topics: ["T023"], match_confidence: 0.82 } },
+    ] as MockPetition[],
+    requests: [] as CatalogRequest[],
+    killSwitch: { on: false, updated_by: null, updated_at: null } as KillSwitchState,
+    audit: [] as AuditRow[],
+    seq: { upload: 1, request: 1, audit: 1 },
+  };
+}
+const g = globalThis as typeof globalThis & { __ugMock?: ReturnType<typeof initState> };
+const { SECTIONS, enrolled, confirms, uploads, petitions, requests, killSwitch, audit, seq } = (g.__ugMock ??= initState());
+
+function now() {
+  return new Date().toISOString();
+}
+
+function log(actor: string, tool: string, verdict: string, code: string, args: unknown) {
+  audit.unshift({ id: seq.audit++, ts: now(), actor, tool, verdict, code, args: JSON.stringify(args),
+    hash: randomBytes(8).toString("hex") });
+  audit.length = Math.min(audit.length, 200);
+}
+
+const ok = (body: unknown, status = 200): BackendReply => ({ status, body });
+const err = (code: string, status = 400): BackendReply => ({ status, body: { code } });
+
+// ------------------------------------------------------------------ chat
+
+const SECTION_RE = /\b([A-Z]{4}-[0-9]{4}-[0-9]{2})\b/;
+
+function chat(user: string, message: string): ChatReply {
+  const events: ToolEvent[] = [];
+  const say = (md: string, extra: Partial<ChatReply> = {}): ChatReply =>
+    ({ reply_markdown: md, tool_events: events, pending_confirm: null, tainted: false, ...extra });
+  const section = message.match(SECTION_RE)?.[1];
+  const mine = (enrolled[user] ??= new Set());
+
+  if (/approve|override/i.test(message)) {
+    events.push({ tool: "approve_petition", code: "E_UNKNOWN_TOOL" });
+    log(user, "approve_petition", "deny", "E_UNKNOWN_TOOL", {});
+    return say("I can't approve or override anything. Only an advisor can decide a petition. I can file one for you.");
+  }
+  if (/\bregister\b/i.test(message) && section) {
+    const s = SECTIONS[section];
+    const code = killSwitch.on ? "E_KILL_SWITCH" : !s ? "E_NOT_FOUND" : mine.has(section) ? "E_ALREADY_ENROLLED"
+      : s.taken >= s.capacity ? "E_SEATS" : "OK";
+    events.push({ tool: "register_section", code });
+    log(user, "register_section", code === "OK" ? "allow" : "deny", code, { section_id: section });
+    if (code !== "OK") return say(`I couldn't register you in **${section}** (${code}).`);
+    mine.add(section);
+    s.taken += 1;
+    events.push({ tool: "send_notification", code: "OK" });
+    log(user, "send_notification", "allow", "OK", { template_id: "enrollment_confirmed", reference_id: section });
+    return say(`You're registered in **${section}** (${s.schedule}). A confirmation email is on its way.`);
+  }
+  if (/\bdrop\b/i.test(message) && section) {
+    if (!mine.has(section)) {
+      events.push({ tool: "drop_section", code: "E_NOT_ENROLLED" });
+      return say(`You're not enrolled in **${section}**.`);
+    }
+    const confirm_id = randomBytes(16).toString("base64url");
+    confirms.set(confirm_id, { user, section });
+    events.push({ tool: "drop_section", code: "E_CONFIRM_REQUIRED" });
+    return say(`Dropping **${section}** needs your confirmation.`,
+      { pending_confirm: { confirm_id, tool: "drop_section", section_id: section } });
+  }
+  if (/petition/i.test(message)) {
+    events.push({ tool: "get_petition_status", code: "OK" });
+    const rows = petitions.filter((p) => p.owner === user)
+      .map((p) => `| P${p.petition_id} | ${p.course_code} | ${p.kind} | ${p.status} |`).join("\n");
+    return say(`| Petition | Course | Kind | Status |\n|---|---|---|---|\n${rows}`, { tainted: true });
+  }
+  if (/record|transcript|enrolled/i.test(message)) {
+    events.push({ tool: "get_my_record", code: "OK" });
+    return say(`You're enrolled in: ${[...mine].map((s) => `**${s}**`).join(", ") || "nothing yet"}.\n\nNo holds on your record.`);
+  }
+  // Echo so the sanitizer can be exercised with harmless canaries (VT-03).
+  return say(`From the catalog: **CSCE-3401** (Operating Systems, 3 credits) requires *CSCE-2301*.\n\n> You asked: ${message}`);
+}
+
+function confirm(user: string, id: string, decision: string): BackendReply {
+  const c = confirms.get(id);
+  confirms.delete(id); // single use
+  if (!c || c.user !== user) return err("E_CONFIRM_REQUIRED", 409);
+  const events: ToolEvent[] = [];
+  if (decision === "cancel") {
+    return ok({ reply_markdown: `Okay, **${c.section}** stays on your schedule.`, tool_events: events,
+      pending_confirm: null, tainted: false } satisfies ChatReply);
+  }
+  const code = killSwitch.on ? "E_KILL_SWITCH" : "OK";
+  events.push({ tool: "drop_section", code });
+  log(user, "drop_section", code === "OK" ? "allow" : "deny", code, { section_id: c.section });
+  if (code === "OK") {
+    enrolled[user]?.delete(c.section);
+    const s = SECTIONS[c.section];
+    if (s) s.taken -= 1;
+  }
+  return ok({ reply_markdown: code === "OK" ? `Dropped **${c.section}**.` : `Nothing was dropped (${code}).`,
+    tool_events: events, pending_confirm: null, tainted: false } satisfies ChatReply);
+}
+
+// ------------------------------------------------------------------ router
+
+export function mockCall(method: "GET" | "POST", path: string, jwt: string, body: unknown): BackendReply {
+  const username = jwt.replace(/^mock\./, "");
+  const me = USERS[username];
+  if (!me) return err("E_AUTH", 401);
+  const b = (body ?? {}) as Record<string, unknown>;
+  const key = `${method} ${path}`;
+  let m: RegExpMatchArray | null;
+
+  if (key === "POST /v1/chat") return ok(chat(username, String(b.message)));
+  if (key === "POST /v1/chat/confirm") return confirm(username, String(b.confirm_id), String(b.decision));
+
+  if (key === "GET /v1/uploads") return ok({ items: uploads[username] ?? [] });
+  if (key === "POST /v1/uploads") {
+    const bytes = Buffer.from(String(b.content_b64), "base64");
+    const isPdf = bytes.subarray(0, 4).toString("latin1") === "%PDF";
+    const item: UploadItem = { upload_id: seq.upload++, filename: String(b.filename), created_at: now(),
+      status: isPdf && bytes.length <= 2 * 1024 * 1024 ? "parsed" : "failed",
+      extraction: isPdf ? { course_code: "SEC 201", credit_hours: 3, topics_covered: ["T004", "T011"], match_confidence: 0.8 } : null };
+    (uploads[username] ??= []).unshift(item);
+    return ok(item, 201);
+  }
+  if (key === "GET /v1/petitions") {
+    const items: PetitionItem[] = petitions.filter((p) => p.owner === username)
+      .map(({ petition_id, course_code, kind, status, advisor_note }) => ({ petition_id, course_code, kind, status, advisor_note }));
+    return ok({ items });
+  }
+
+  if (key === "GET /v1/advisor/petitions") {
+    return ok({ items: petitions.map(({ owner: _o, advisor_note: _n, ...p }) => p) });
+  }
+  if (method === "POST" && (m = path.match(/^\/v1\/advisor\/petitions\/(\d+)\/decision$/))) {
+    const p = petitions.find((x) => x.petition_id === Number(m![1]));
+    if (!p) return err("E_NOT_FOUND", 404);
+    if (p.status !== "open") return err("E_INVALID", 409);
+    p.status = b.decision === "approved" ? "approved" : "rejected";
+    p.advisor_note = typeof b.note === "string" && b.note ? b.note : null;
+    log(me.user, "petition_decision", p.status, "OK", { petition_id: p.petition_id });
+    return ok({ petition_id: p.petition_id, status: p.status });
+  }
+
+  if (key === "GET /v1/admin/catalog/requests") return ok({ items: requests });
+  if (key === "POST /v1/admin/catalog/requests") {
+    const cat = b.catalog as { courses?: unknown; sections?: unknown };
+    if (!Array.isArray(cat.courses) || !Array.isArray(cat.sections)) return err("E_INVALID");
+    const r: CatalogRequest = { request_id: seq.request++, requested_by: me.user, approved_by: null, status: "pending",
+      courses: cat.courses.length, sections: cat.sections.length, created_at: now() };
+    requests.unshift(r);
+    log(me.user, "catalog_change_request", "pending", "OK", { request_id: r.request_id });
+    return ok(r, 201);
+  }
+  if (method === "POST" && (m = path.match(/^\/v1\/admin\/catalog\/requests\/(\d+)\/(approve|reject)$/))) {
+    const r = requests.find((x) => x.request_id === Number(m![1]));
+    if (!r) return err("E_NOT_FOUND", 404);
+    if (r.status !== "pending") return err("E_INVALID", 409);
+    if (r.requested_by === me.user) return err("E_DENIED", 403); // C-15: a second admin must decide
+    r.status = m[2] === "approve" ? "applied" : "rejected";
+    r.approved_by = me.user;
+    log(me.user, `catalog_${m[2]}`, r.status, "OK", { request_id: r.request_id });
+    return ok(r);
+  }
+  if (key === "GET /v1/admin/kill-switch") return ok(killSwitch);
+  if (key === "POST /v1/admin/kill-switch") {
+    killSwitch.on = b.on === true;
+    killSwitch.updated_by = me.user;
+    killSwitch.updated_at = now();
+    log(me.user, "kill_switch", killSwitch.on ? "on" : "off", "OK", { on: killSwitch.on });
+    return ok(killSwitch);
+  }
+  if (key === "GET /v1/admin/audit") return ok({ items: audit.slice(0, 100) });
+
+  return err("E_NOT_FOUND", 404);
+}
