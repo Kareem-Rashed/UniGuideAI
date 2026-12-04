@@ -31,8 +31,33 @@
   color-scheme: light;
 }
 
+/* Themes: the user picks light, dark or system (default). The choice is stored in localStorage and set as
+   data-theme on <html> before first paint (pages/_document.tsx). "system" = no attribute = follow the OS. */
+:root[data-theme="dark"] {
+  --bg: #0f1013;
+  --surface: #17181c;
+  --surface-2: #1f2025;
+  --sidebar: #131418;
+  --fg: #ececef;
+  --fg-2: #b4b6bd;
+  --muted: #8b8d98;
+  --line: #2a2b31;
+  --line-strong: #3a3c43;
+  --accent: #7b7bf0;
+  --accent-hover: #9090f5;
+  --accent-soft: #24244a;
+  --ok: #4cc38a;
+  --ok-soft: #13291f;
+  --bad: #ff6369;
+  --bad-soft: #3b1618;
+  --warn: #f1a10d;
+  --warn-soft: #33260b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 24px 48px -16px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f1013;
     --surface: #17181c;
     --surface-2: #1f2025;
@@ -59,6 +84,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+body { transition: background-color 0.2s, color 0.2s; }
 body {
   margin: 0;
   font: 14.5px/1.55 var(--font);
@@ -490,6 +516,20 @@ html { scroll-behavior: smooth; }
   .lp-section { padding: 64px 20px; }
   .lp-foot { flex-direction: column; text-align: center; }
 }
+/* ------------------------------------------------------------ theme toggle */
+.theme-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
+.theme-toggle button { padding: 5px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); margin: 0; }
+.theme-toggle button:hover { color: var(--fg); background: transparent; }
+.theme-toggle button.on { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-sm); }
+.theme-toggle.wide { display: flex; }
+.theme-toggle.wide button { flex: 1; }
+.theme-toggle.corner { position: absolute; top: 20px; right: 20px; }
+.auth-form { position: relative; }
+.lp-nav .theme-toggle { margin-left: 4px; }
+@media (max-width: 860px) { .sidebar .theme-toggle.wide { display: inline-flex; } .sidebar-foot { flex-direction: row; align-items: center; } }
+.lp-nav nav a, .lp-nav .btn { white-space: nowrap; }
+@media (max-width: 900px) { .lp-nav nav { display: none; } .lp-nav .theme-toggle { margin-left: auto; } .lp-nav .btn { margin-left: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

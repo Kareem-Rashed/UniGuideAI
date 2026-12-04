@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState, type FormEvent } from "react";
 import { IconShield, LogoMark } from "@/components/Icons";
+import ThemeToggle from "@/components/ThemeToggle";
 import { errorText, type SessionInfo } from "@/lib/api-types";
 import { api, homeFor } from "@/lib/client";
 
@@ -50,6 +51,7 @@ export default function Login() {
         <p className="synthetic">Course project · all data is synthetic</p>
       </section>
       <section className="auth-form">
+        <ThemeToggle className="corner" />
         <div className="auth-box">
           <h2>Sign in</h2>
           <p className="muted">Use your university account (development sign-in).</p>
