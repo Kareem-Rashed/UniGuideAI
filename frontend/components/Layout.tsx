@@ -7,6 +7,7 @@ import { api } from "@/lib/client";
 import {
   IconChat, IconDatabase, IconInbox, IconList, IconLogout, IconPower, IconUpload, LogoMark,
 } from "./Icons";
+import ThemeToggle from "./ThemeToggle";
 
 const NAV: Record<SessionInfo["role"], { href: string; label: string; icon: ReactNode }[]> = {
   student: [
@@ -63,6 +64,7 @@ export default function Layout({ session, title, subtitle, actions, variant = "d
           </nav>
         )}
         <div className="sidebar-foot">
+          <ThemeToggle className="wide" />
           {session && (
             <div className="user">
               <span className="avatar">{initials(session.user)}</span>

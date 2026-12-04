@@ -6,6 +6,7 @@ import {
   IconBlock, IconChat, IconCheck, IconDatabase, IconFile, IconInbox, IconPower, IconSend, IconShield,
   IconUpload, LogoMark,
 } from "@/components/Icons";
+import ThemeToggle from "@/components/ThemeToggle";
 import type { SessionInfo } from "@/lib/api-types";
 import { api, homeFor } from "@/lib/client";
 
@@ -94,6 +95,7 @@ export default function Home() {
           <a href="#security">Security</a>
           <a href="#roles">For you</a>
         </nav>
+        <ThemeToggle />
         {cta}
       </header>
 
