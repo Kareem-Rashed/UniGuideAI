@@ -44,13 +44,13 @@ export default function Layout({ session, title, subtitle, actions, variant = "d
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">
+        <Link href="/" className="brand" title="UniGuide home">
           <LogoMark />
           <div>
             <div className="brand-name">UniGuide</div>
             <div className="brand-sub">NVTU advising</div>
           </div>
-        </div>
+        </Link>
         {session && (
           <nav className="nav" aria-label="Main">
             <div className="nav-label">{session.role === "student" ? "Student" : session.role === "advisor" ? "Advisor" : "Administration"}</div>

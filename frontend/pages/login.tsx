@@ -1,4 +1,5 @@
 // Dev SSO sign-in (IMPLEMENTATION.md §6.7). Owner: Salma.
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState, type FormEvent } from "react";
 import { IconShield, LogoMark } from "@/components/Icons";
@@ -61,6 +62,7 @@ export default function Login() {
             <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Continue"}</button>
             {error && <p className="error" role="alert">{error}</p>}
           </form>
+          <p className="auth-home"><Link href="/">← Back to home</Link></p>
         </div>
       </section>
     </div>
