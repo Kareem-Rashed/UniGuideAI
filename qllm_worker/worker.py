@@ -16,24 +16,35 @@ from __future__ import annotations
 import os
 
 from syllabus_schema import SyllabusExtraction, validate_extraction
+from text_extract import Rejected, extract_text
 
-MAX_BYTES = 2 * 1024 * 1024
-MAX_PAGES = 20
 QLLM_MODE = os.environ.get("QLLM_MODE", "stub")   # stub | model
 
 
 class ExtractionFailed(Exception):
-    """Raised for any violation. Carries no detail about the content."""
+    """Raised for any violation. `code` is a fixed error code; no detail about the content."""
+
+    def __init__(self, code: str = "E_SCHEMA") -> None:
+        super().__init__(code)
+        self.code = code
 
 
 def extract(document: bytes, allowed_topics: frozenset[str]) -> SyllabusExtraction:
-    if len(document) > MAX_BYTES:
-        raise ExtractionFailed
+    # 1. File checks + text-only extraction with hidden-text stripping (text_extract.py, Kareem).
+    #    Runs in stub mode too, so size/type/page limits and stripping are always enforced.
+    try:
+        text = extract_text(document)
+    except Rejected as exc:
+        raise ExtractionFailed(exc.code) from None
+    if not text:
+        raise ExtractionFailed("E_FILE_EMPTY")
+    # 2. Q-LLM over `text` only (Kirollos). Raw text never leaves this function.
     if QLLM_MODE == "stub":
         raw = {"course_code": "SEC 201", "credit_hours": 3.0, "topics_covered": [], "match_confidence": 0.0}
     else:
-        raise NotImplementedError("Day 3: PyMuPDF extraction + Qwen inference (plan.md)")
+        raise NotImplementedError("Day 3: Qwen inference over `text` (plan.md, Kirollos)")
+    # 3. Schema + topic-list check (contract 5). Anything else is discarded.
     try:
         return validate_extraction(raw, allowed_topics)
-    except ValueError as exc:   # includes pydantic ValidationError
-        raise ExtractionFailed from exc
+    except ValueError:   # includes pydantic ValidationError
+        raise ExtractionFailed("E_SCHEMA") from None

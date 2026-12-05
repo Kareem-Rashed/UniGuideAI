@@ -3,7 +3,7 @@ PY ?= python3.12
 VENV := .venv
 UVC := uv pip compile --universal --python-version 3.12 --generate-hashes --no-header -q
 
-.PHONY: help env venv test db-test seed verify verify-live lock audit models up down logs
+.PHONY: help env venv test test-worker db-test seed verify verify-live lock audit models up down logs
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -20,6 +20,12 @@ venv: ## create .venv from the hash-locked backend requirements
 
 test: ## unit tests (no network, no model calls)
 	$(VENV)/bin/python -m pytest tests/unit
+
+test-worker: ## qllm-worker tests in their own venv (.venv-worker): extraction + hidden-text stripping
+	test -x .venv-worker/bin/python || (uv venv -q --python 3.12 .venv-worker && \
+	  uv pip install -q --python .venv-worker/bin/python --require-hashes --no-deps \
+	  -r qllm_worker/requirements.lock -r qllm_worker/dev-requirements.lock)
+	.venv-worker/bin/python -m pytest qllm_worker/tests -p no:cacheprovider
 
 db-test: ## schema smoke test, then seed + isolation tests, each in a throwaway pinned Postgres
 	./db/tests/run_smoke.sh
@@ -38,6 +44,7 @@ lock: ## re-lock every Python service with hashes (then run `make audit`)
 	$(UVC) backend/requirements.in -o backend/requirements.lock
 	$(UVC) backend/dev-requirements.in -o backend/dev-requirements.lock
 	$(UVC) qllm_worker/requirements.in -o qllm_worker/requirements.lock
+	cd qllm_worker && $(UVC) dev-requirements.in -o dev-requirements.lock
 	$(UVC) mail_mcp/requirements.in -o mail_mcp/requirements.lock
 
 audit: ## dependency vulnerability scans (same gates as CI)

@@ -56,6 +56,7 @@ services:
       DB_PASSWORD_AUDIT_APPEND: ${DB_PASSWORD_AUDIT_APPEND:?set in .env}
       DB_PASSWORD_FLAG_ADMIN: ${DB_PASSWORD_FLAG_ADMIN:?set in .env}
       DB_PASSWORD_INGEST_WRITER: ${DB_PASSWORD_INGEST_WRITER:?set in .env}
+      QLLM_URL: http://qllm-worker:8001
       CAPABILITY_SIGNING_KEY: ${CAPABILITY_SIGNING_KEY:?set in .env}
       MCP_HMAC_KEY: ${MCP_HMAC_KEY:?set in .env}
       HF_HUB_OFFLINE: "1"

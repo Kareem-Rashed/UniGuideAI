@@ -34,6 +34,19 @@ jobs:
       - name: Unit tests
         run: python -m pytest tests/unit
 
+  worker-unit:
+    # qllm-worker's own env (PyMuPDF etc. never enter the backend): extraction, hidden-text stripping, hand-off.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with: { python-version: "3.12" }
+      - name: Install hash-locked deps
+        run: python -m pip install --require-hashes --no-deps -r qllm_worker/requirements.lock -r qllm_worker/dev-requirements.lock
+      - name: Worker tests
+        run: python -m pytest qllm_worker/tests -p no:cacheprovider
+
   db-smoke:
     runs-on: ubuntu-24.04
     steps:
@@ -67,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lock: [backend/requirements.lock, backend/dev-requirements.lock, qllm_worker/requirements.lock, mail_mcp/requirements.lock]
+        lock: [backend/requirements.lock, backend/dev-requirements.lock, qllm_worker/requirements.lock, qllm_worker/dev-requirements.lock, mail_mcp/requirements.lock]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with: { persist-credentials: false }

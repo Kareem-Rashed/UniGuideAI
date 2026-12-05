@@ -30,6 +30,12 @@ class ErrorCode(StrEnum):
     # petitions (C-02)
     E_PETITION_CAP = "E_PETITION_CAP"      # > 3 open
     E_PETITION_RATE = "E_PETITION_RATE"    # > 5 per day
+    # uploads (C-16, T-22)
+    E_FILE_TOO_LARGE = "E_FILE_TOO_LARGE"  # over 2 MB
+    E_FILE_TYPE = "E_FILE_TYPE"            # not a PDF or UTF-8 text, unreadable, or encrypted
+    E_FILE_PAGES = "E_FILE_PAGES"          # over 20 pages
+    E_FILE_EMPTY = "E_FILE_EMPTY"          # no visible text left after hidden-text stripping
+    E_SCHEMA = "E_SCHEMA"                  # Q-LLM output failed contract 5 (also raised by the D1 topic trigger)
     # operations
     E_KILL_SWITCH = "E_KILL_SWITCH"        # kill switch on, or unreadable (fail closed, invariant 10)
     E_BUDGET = "E_BUDGET"                  # token / spend / rate budget exhausted (invariant 13)

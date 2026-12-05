@@ -113,6 +113,8 @@ CREATE TABLE petitions (
 CREATE TABLE uploads (
     upload_id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_student_id  text NOT NULL REFERENCES students(student_id),
+    -- Untrusted display name, already normalised by backend ingest; the CHECK is the last line.
+    filename          text NOT NULL CHECK (filename ~ '^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,119}$'),
     status            text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','parsed','failed')),
     created_at        timestamptz NOT NULL DEFAULT now()
 );
