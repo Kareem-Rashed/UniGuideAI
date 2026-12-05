@@ -1,0 +1,32 @@
+{
+  "generator": "db/seed/generate.py",
+  "generator_sha256": "b7d01cfd7c3deb7f5f035bbb29f3d121378dc12abf8de6c93526738467b4bda8",
+  "seed": 2026,
+  "files": {
+    "seed.sql": "a426505dc98c744670fc405126ed6d9c93a6daff78ef6eaffb882dfed680f0b1",
+    "topics.json": "aa323373de566e7622deb48cef60c1e2097b7a6f67869cd2874dfc89a3cc0a5f"
+  },
+  "counts": {
+    "topics": 40,
+    "courses": 200,
+    "prerequisites": 160,
+    "sections": 365,
+    "advisors": 12,
+    "students": 500,
+    "transcript": 10793,
+    "holds": 26,
+    "enrollments": 1580,
+    "petitions": 41,
+    "uploads": 25,
+    "syllabi": 25
+  },
+  "edge_cases": {
+    "2026014": "M1 walk-through student: missing the CSCE-4502 prerequisite",
+    "2026002": "second student for cross-student isolation tests; owns 2 syllabi",
+    "2026491": "unmet prerequisite: Data Structures passed with D (below C)",
+    "2026492": "active financial hold (blocks every registration)",
+    "2026493": "exactly 18 credits enrolled (any further registration exceeds the cap)",
+    "2026494": "eligible for CSCE-3104-01, but that section is full",
+    "2026495": "approved prereq_waiver petition for CSCE-4502 (lacks CSCE-3401)"
+  }
+}
