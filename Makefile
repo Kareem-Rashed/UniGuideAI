@@ -3,7 +3,7 @@ PY ?= python3.12
 VENV := .venv
 UVC := uv pip compile --universal --python-version 3.12 --generate-hashes --no-header -q
 
-.PHONY: help env venv test test-worker db-test seed verify verify-live lock audit models up down logs
+.PHONY: help env venv test test-worker db-test seed index verify verify-live lock audit models up down logs
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -30,6 +30,9 @@ test-worker: ## qllm-worker tests in their own venv (.venv-worker): extraction +
 db-test: ## schema smoke test, then seed + isolation tests, each in a throwaway pinned Postgres
 	./db/tests/run_smoke.sh
 	./db/tests/run_smoke.sh rls.sql --seed
+
+index: ## rebuild the vector index (D3) from the catalog + stored syllabi, inside the running backend
+	docker compose exec backend python -m app.indexer
 
 seed: ## regenerate the synthetic seed + manifest (commit db/seed/out together with the generator)
 	python3 db/seed/generate.py

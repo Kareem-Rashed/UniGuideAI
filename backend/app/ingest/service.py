@@ -40,8 +40,14 @@ class UploadView:
                 **({"code": self.code} if self.code else {})}
 
 
+def _index(syllabus_id: str) -> None:
+    from ..indexer.runtime import index_new_syllabus   # lazy: loading the model is heavy
+    index_new_syllabus(syllabus_id)
+
+
 def handle_upload(student_id: str, filename: str, content_b64: str, *,
-                  extractor: Extractor = worker_extract, connect=db.connect) -> UploadView:
+                  extractor: Extractor = worker_extract, connect=db.connect,
+                  on_parsed: Callable[[str], None] = _index) -> UploadView:
     """student_id MUST come from the verified token (invariant 3). Raises UploadRejected."""
     name, data = decode_upload(filename, content_b64)
 
@@ -54,17 +60,21 @@ def handle_upload(student_id: str, filename: str, content_b64: str, *,
     # Outside any transaction: the worker can take a while and must not hold DB locks.
     outcome = extractor(data, topics)
 
-    with connect("ingest_writer", student_id=student_id) as conn:
-        if outcome.extraction is not None:
-            e = outcome.extraction
-            conn.execute(
+    if outcome.extraction is not None:
+        e = outcome.extraction
+        with connect("ingest_writer", student_id=student_id) as conn:
+            (syllabus_id,) = conn.execute(
                 "INSERT INTO syllabi (upload_id, owner_student_id, course_code, credit_hours, "
-                "topics_covered, match_confidence) VALUES (%s, app.current_student(), %s, %s, %s, %s)",
-                (upload_id, e.course_code, e.credit_hours, list(e.topics_covered), e.match_confidence))
+                "topics_covered, match_confidence) VALUES (%s, app.current_student(), %s, %s, %s, %s) "
+                "RETURNING syllabus_id::text",
+                (upload_id, e.course_code, e.credit_hours, list(e.topics_covered), e.match_confidence)).fetchone()
             conn.execute("UPDATE uploads SET status = 'parsed' WHERE upload_id = %s", (upload_id,))
-            return UploadView(upload_id, name, "parsed", created_at, e.model_dump())
+        on_parsed(syllabus_id)   # after the commit, so the indexer (another role) can read the new row
+        return UploadView(upload_id, name, "parsed", created_at, e.model_dump())
+
+    with connect("ingest_writer", student_id=student_id) as conn:
         conn.execute("UPDATE uploads SET status = 'failed' WHERE upload_id = %s", (upload_id,))
-        return UploadView(upload_id, name, "failed", created_at, None, outcome.code)
+    return UploadView(upload_id, name, "failed", created_at, None, outcome.code)
 
 
 def list_uploads(student_id: str, *, connect=db.connect) -> list[UploadView]:

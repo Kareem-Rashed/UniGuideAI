@@ -1,0 +1,10 @@
+# bge-small-en-v1.5: numpy embedder (backend/app/indexer/embedder.py) vs reference transformers + PyTorch
+# Run 2026-12-05 by Kareem. Same weights (commit 5c38ec7c, hash-verified). Reference libraries installed only in a
+# throwaway venv for this check; they are not backend dependencies. Script: docs/evidence/bge-parity.py
+
+doc   cosine(mine, ref) per text: [1.0, 1.0, 1.0, 1.0, 0.9999998807907104, 1.0]
+query cosine(mine, ref) per text: [1.0000001192092896, 0.9999998807907104, 1.0, 1.0, 1.0, 1.0]
+token-id mismatches: 0
+max abs difference in any embedding value: 4.23e-07
+sanity: similarity of a security question to [security, calculus, poetry] docs: [0.6959999799728394, 0.531000018119812, 0.3449999988079071]
+reference versions: torch 2.15.0 | transformers 5.25.1
