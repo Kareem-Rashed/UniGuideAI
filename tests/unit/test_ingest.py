@@ -109,6 +109,8 @@ class FakeConn:
         return self
 
     def fetchone(self):
+        if "INSERT INTO syllabi" in self.log[-1][0]:
+            return ("42",)
         return ("11111111-1111-4111-8111-111111111111", datetime(2026, 12, 5, tzinfo=timezone.utc))
 
     def __iter__(self):
@@ -125,10 +127,12 @@ def fake_connect(calls, log):
 
 def test_upload_writes_as_ingest_writer_with_caller_identity_only():
     calls, log = [], []
+    indexed = []
     view = service.handle_upload("2026014", "my syllabus.pdf", b64(b"%PDF-1.7"),
                                  extractor=lambda data, topics: Outcome(SyllabusExtraction(**GOOD), None),
-                                 connect=fake_connect(calls, log))
+                                 connect=fake_connect(calls, log), on_parsed=indexed.append)
     assert view.status == "parsed" and view.extraction["course_code"] == "SEC 201"
+    assert indexed == ["42"]          # the new syllabus is handed to the indexer
     assert calls == [("ingest_writer", "2026014"), ("ingest_writer", "2026014")]
     # The owner is never a SQL parameter: it is always app.current_student() from the session.
     inserts = [(sql, p) for sql, p in log if sql.startswith("INSERT")]
@@ -138,9 +142,11 @@ def test_upload_writes_as_ingest_writer_with_caller_identity_only():
 
 def test_worker_failure_marks_upload_failed_with_code():
     calls, log = [], []
+    indexed = []
     view = service.handle_upload("2026014", "x.pdf", b64(b"%PDF-1.7"),
                                  extractor=lambda data, topics: Outcome(None, "E_FILE_PAGES"),
-                                 connect=fake_connect(calls, log))
+                                 connect=fake_connect(calls, log), on_parsed=indexed.append)
+    assert indexed == []
     assert view.status == "failed" and view.code == "E_FILE_PAGES" and view.extraction is None
     assert any("status = 'failed'" in sql for sql, _ in log)
     assert not any("INSERT INTO syllabi" in sql for sql, _ in log)

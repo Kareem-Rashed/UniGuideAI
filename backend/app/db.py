@@ -38,7 +38,7 @@ def connect(role: str, *, student_id: str | None = None,
         user=role,
         password=os.environ[f"DB_PASSWORD_{role.upper()}"],
         connect_timeout=5,
-        options="-c search_path=app,pg_temp -c statement_timeout=10000",
+        options="-c search_path=app,public,pg_temp -c statement_timeout=10000",  # public: pgvector types/operators (PG16: nobody else can CREATE there)
     )
     try:
         with conn.transaction():
