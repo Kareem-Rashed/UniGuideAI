@@ -65,7 +65,7 @@ Rules for every day:
 
 ### Day 3 — Sat 5 Dec · Core paths work end to end on one machine
 - **Kirollos:** dispatch for all 7 tools; C-06 enrollment SQL in one transaction; `drop_section` confirm binding; guard → token → dispatch path.
-- **Kareem:** upload endpoint (size/magic/pages), PyMuPDF text-only extraction + hidden-text strip; indexer + `retrieve()` with in-query filter.
+- **Kareem:** upload endpoint (size/magic/pages), PyMuPDF text-only extraction + hidden-text strip ✅ *(5 Dec)*; indexer + `retrieve()` with in-query filter.
 - **Kirollos:** Q-LLM worker loads Qwen offline (hash-verified), schema-constrained output.
 - **Mikhael:** OBO upload token; advisor JWT + CSRF on decision POST.
 - **Mostafa:** compose hardening (non-root, read-only FS, seccomp, limits, `internal: true`); model fetch/verify script; rate limiter + LLM spend ledger.

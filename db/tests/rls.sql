@@ -110,11 +110,15 @@ SET ROLE ingest_writer;
 SELECT set_config('app.current_student_id', '2026014', false);
 SELECT pg_temp.expect('ingest: sees none of the 25 seeded uploads (none are A''s)', (SELECT count(*)::text FROM uploads), '0');
 SELECT pg_temp.denied('ingest: cannot create an upload owned by B',
-  $$INSERT INTO app.uploads (owner_student_id) VALUES ('2026002')$$);
+  $$INSERT INTO app.uploads (owner_student_id, filename) VALUES ('2026002', 'x.pdf')$$);
 SELECT pg_temp.denied('ingest: cannot store a syllabus owned by B',
   $$INSERT INTO app.syllabi (upload_id, owner_student_id, course_code, credit_hours, topics_covered, match_confidence)
     VALUES (gen_random_uuid(), '2026002', 'SEC 201', 3, ARRAY['T001'], 0.9)$$);
-SELECT pg_temp.denied('ingest: cannot read stored syllabi back', $$SELECT count(*) FROM app.syllabi$$);
+SELECT pg_temp.expect('ingest: sees none of B''s syllabi', (SELECT count(*)::text FROM syllabi), '0');
+SELECT set_config('app.current_student_id', '2026002', false);
+SELECT pg_temp.expect('ingest: B sees exactly B''s 2 uploads and 2 syllabi',
+  (SELECT count(*)::text FROM uploads) || '/' || (SELECT count(*)::text FROM syllabi), '2/2');
+SELECT set_config('app.current_student_id', '2026014', false);
 SELECT pg_temp.expect('ingest: status update on B''s upload touches 0 rows',
   pg_temp.rows_changed($$UPDATE app.uploads SET status = 'failed' WHERE owner_student_id = '2026002'$$), '0');
 RESET ROLE;

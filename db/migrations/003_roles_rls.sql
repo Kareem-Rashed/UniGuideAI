@@ -26,7 +26,7 @@ GRANT EXECUTE ON FUNCTION current_student() TO dispatch_rw, retriever, ingest_wr
 -- ---- ingest_writer (1 Q-LLM parser / upload path): INSERT-only on D1 (flow 03)
 GRANT SELECT, INSERT ON uploads TO ingest_writer;
 GRANT UPDATE (status) ON uploads TO ingest_writer;
-GRANT INSERT ON syllabi TO ingest_writer;
+GRANT SELECT, INSERT ON syllabi TO ingest_writer;   -- SELECT: the student's own upload list (RLS below)
 GRANT SELECT ON topics TO ingest_writer;
 GRANT USAGE ON SEQUENCE syllabi_syllabus_id_seq TO ingest_writer;
 
@@ -108,6 +108,7 @@ CREATE POLICY ingest_uploads_ins ON uploads FOR INSERT TO ingest_writer WITH CHE
 CREATE POLICY ingest_uploads_sel ON uploads FOR SELECT TO ingest_writer USING (owner_student_id = app.current_student());
 CREATE POLICY ingest_uploads_upd ON uploads FOR UPDATE TO ingest_writer USING (owner_student_id = app.current_student());
 CREATE POLICY ingest_syllabi     ON syllabi FOR INSERT TO ingest_writer WITH CHECK (owner_student_id = app.current_student());
+CREATE POLICY ingest_syllabi_sel ON syllabi FOR SELECT TO ingest_writer USING (owner_student_id = app.current_student());
 
 -- indexer: reads all syllabi to embed them; owner is copied from the D1 row, never from content
 CREATE POLICY indexer_syllabi ON syllabi FOR SELECT TO indexer USING (true);

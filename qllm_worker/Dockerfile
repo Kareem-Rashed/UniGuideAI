@@ -8,6 +8,7 @@ WORKDIR /srv
 COPY requirements.lock .
 RUN pip install --require-hashes --no-deps -r requirements.lock
 
-COPY *.py ./
+COPY *.py topics.json ./
 USER 10001:10001
-CMD ["python", "-c", "import worker; print(\\"qllm-worker skeleton\\")"]
+# Only the backend calls this, on the internal net_app network (TB-4).
+CMD ["python", "-m", "uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8001", "--no-server-header"]

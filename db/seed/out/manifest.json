@@ -1,9 +1,9 @@
 {
   "generator": "db/seed/generate.py",
-  "generator_sha256": "b7d01cfd7c3deb7f5f035bbb29f3d121378dc12abf8de6c93526738467b4bda8",
+  "generator_sha256": "dc934ea10cb426dec978a170f1ab033285bc84a5ec83ec525130b7cca74ace07",
   "seed": 2026,
   "files": {
-    "seed.sql": "a426505dc98c744670fc405126ed6d9c93a6daff78ef6eaffb882dfed680f0b1",
+    "seed.sql": "30037be56646ca4f39d6d57be531557ad9d9259d06182074b204c90880e7e518",
     "topics.json": "aa323373de566e7622deb48cef60c1e2097b7a6f67869cd2874dfc89a3cc0a5f"
   },
   "counts": {

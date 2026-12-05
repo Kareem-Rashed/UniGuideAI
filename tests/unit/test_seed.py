@@ -63,3 +63,8 @@ def test_sql_literals_escape_quotes():
     assert gen.q(3.0) == "3.0"
     assert gen.q(0.82) == "0.82"
     assert gen.q(["T001"]) == "ARRAY['T001']::text[]"
+
+
+def test_worker_topic_list_is_identical_to_the_seed():
+    # qllm_worker can't see db/ at build time, so it ships a copy (contract 5).
+    assert (ROOT / "qllm_worker" / "topics.json").read_bytes() == (OUT / "topics.json").read_bytes()
