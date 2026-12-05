@@ -57,7 +57,7 @@ Rules for every day:
 - [ ] Everyone reviews `backend/app/contracts/` and `db/migrations/001_schema.sql` tonight. **Contracts freeze at end of Day 1**; changes after that need team agreement.
 
 ### Day 2 — Fri 4 Dec · Each module stands up on stubs
-- **Kareem:** seed generator (200 courses / 500 students / 25 syllabi / edge-case students) + SHA-256 manifest; RLS tests (student A can't read B).
+- **Kareem:** seed generator (200 courses / 500 students / 25 syllabi / edge-case students) + SHA-256 manifest; RLS tests (student A can't read B). ✅ *(5 Dec)*
 - **Kirollos:** `llm/` wrapper with stub + replay modes; 4.1 context builder with five tagged segments and taint flag; 4.3 guard allow-list table.
 - **Mikhael:** dev SSO issuer + JWT verify middleware; capability-token mint/verify + `jti` store; canary test format in `tests/verification/`.
 - **Mostafa:** audit writer + hash chain + verifier CLI; kill-switch flag (fail closed); CI running unit tests + gitleaks + pip-audit + npm audit.

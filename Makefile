@@ -3,7 +3,7 @@ PY ?= python3.12
 VENV := .venv
 UVC := uv pip compile --universal --python-version 3.12 --generate-hashes --no-header -q
 
-.PHONY: help env venv test db-test verify verify-live lock audit models up down logs
+.PHONY: help env venv test db-test seed verify verify-live lock audit models up down logs
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -21,8 +21,12 @@ venv: ## create .venv from the hash-locked backend requirements
 test: ## unit tests (no network, no model calls)
 	$(VENV)/bin/python -m pytest tests/unit
 
-db-test: ## schema smoke test in a throwaway pinned Postgres
+db-test: ## schema smoke test, then seed + isolation tests, each in a throwaway pinned Postgres
 	./db/tests/run_smoke.sh
+	./db/tests/run_smoke.sh rls.sql --seed
+
+seed: ## regenerate the synthetic seed + manifest (commit db/seed/out together with the generator)
+	python3 db/seed/generate.py
 
 verify: ## control verification suite, replay mode (spends nothing)
 	LLM_MODE=replay $(VENV)/bin/python -m pytest tests/verification -m "not live"

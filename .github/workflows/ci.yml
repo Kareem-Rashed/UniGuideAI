@@ -41,6 +41,8 @@ jobs:
         with: { persist-credentials: false }
       - name: Schema, RLS, rule functions, audit chain
         run: ./db/tests/run_smoke.sh
+      - name: Verified seed load + cross-student isolation + edge-case rule outcomes
+        run: ./db/tests/run_smoke.sh rls.sql --seed
 
   frontend:
     runs-on: ubuntu-24.04

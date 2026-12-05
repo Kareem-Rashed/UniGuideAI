@@ -130,6 +130,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-initdb.d:ro
+      - ./db/seed/out:/seed:ro   # synthetic seed; 005_seed.sh checks SHA256SUMS before loading
     mem_limit: 1g
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "uniguide"]
