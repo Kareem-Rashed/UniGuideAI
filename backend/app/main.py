@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .api import errors as api_errors
-from .api import auth, chat, uploads
+from .api import auth, chat, portal, uploads
 from .config import Settings
 from .contracts.errors import ErrorCode
 
@@ -24,6 +24,7 @@ api_errors.install(app)
 app.include_router(auth.router)
 app.include_router(uploads.router)
 app.include_router(chat.router)
+app.include_router(portal.router)
 
 
 @app.exception_handler(Exception)
