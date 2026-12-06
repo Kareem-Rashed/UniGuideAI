@@ -45,7 +45,9 @@ services:
       UNIGUIDE_ENV: ${UNIGUIDE_ENV:-dev}
       LLM_MODE: ${LLM_MODE:-stub}
       LLM_SPEND_CEILING_USD: ${LLM_SPEND_CEILING_USD:-0}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      LLM_API_KEY: ${LLM_API_KEY:-}
       DB_HOST: postgres
       DB_NAME: uniguide
       DB_PASSWORD_DISPATCH_RW: ${DB_PASSWORD_DISPATCH_RW:?set in .env}
