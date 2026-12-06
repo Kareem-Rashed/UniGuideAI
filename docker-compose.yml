@@ -64,10 +64,15 @@ services:
       QLLM_URL: http://qllm-worker:8001
       CAPABILITY_SIGNING_KEY: ${CAPABILITY_SIGNING_KEY:?set in .env}
       MCP_HMAC_KEY: ${MCP_HMAC_KEY:?set in .env}
+      MAIL_MCP_URL: https://mail-mcp:8443/mcp
+      MAIL_MCP_TLS_CA: /certs/ca.pem
+      MAIL_MCP_TLS_CLIENT_CERT: /certs/tool-dispatch.pem
+      MAIL_MCP_TLS_CLIENT_KEY: /certs/tool-dispatch.key
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
     volumes:
       - ./models/cache:/models:ro
+      - ./certs/dispatch:/certs:ro   # CA cert + tool-dispatch client cert only (scripts/dev_certs.sh)
     mem_limit: 1g
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
@@ -101,6 +106,12 @@ services:
       SMTP_PORT: "1025"
       DB_HOST: postgres
       DB_PASSWORD_MAIL_READER: ${DB_PASSWORD_MAIL_READER:?set in .env}
+      # mTLS (open question 1 default): run scripts/dev_certs.sh first. Clients need a cert from the same CA.
+      MAIL_MCP_TLS_CERT: /certs/mail-mcp.pem
+      MAIL_MCP_TLS_KEY: /certs/mail-mcp.key
+      MAIL_MCP_TLS_CA: /certs/ca.pem
+    volumes:
+      - ./certs/mail-mcp:/certs:ro   # CA cert + server cert/key only
     mem_limit: 256m
 
   mailpit:

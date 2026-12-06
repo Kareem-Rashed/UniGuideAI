@@ -3,7 +3,7 @@ PY ?= python3.12
 VENV := .venv
 UVC := uv pip compile --universal --python-version 3.12 --generate-hashes --no-header -q
 
-.PHONY: help env venv test test-worker db-test seed index verify verify-live lock audit models up down logs
+.PHONY: help env certs venv test test-worker test-mail db-test seed index verify verify-live lock audit models up down logs
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -13,6 +13,9 @@ env: ## create .env with random local secrets (never commit it)
 	@sed -E 's/=change-me$$/=__RAND__/' .env.example | while IFS= read -r line; do \
 	  case "$$line" in *=__RAND__) echo "$${line%__RAND__}$$(openssl rand -hex 24)";; *) echo "$$line";; esac; \
 	done > .env && echo "wrote .env"
+
+certs: ## dev CA + mTLS certs for Tool dispatch <-> mail-mcp (git-ignored certs/; run before `make up`)
+	./scripts/dev_certs.sh
 
 venv: ## create .venv from the hash-locked backend requirements
 	uv venv -q -p $(PY) $(VENV)
@@ -26,6 +29,10 @@ test-worker: ## qllm-worker tests in their own venv (.venv-worker): extraction +
 	  uv pip install -q --python .venv-worker/bin/python --require-hashes --no-deps \
 	  -r qllm_worker/requirements.lock -r qllm_worker/dev-requirements.lock)
 	.venv-worker/bin/python -m pytest qllm_worker/tests -p no:cacheprovider
+
+test-mail: ## mail-mcp tests in their own venv (.venv-mail)
+	test -x .venv-mail/bin/python || (uv venv -q --python 3.12 .venv-mail && 	  uv pip install -q --python .venv-mail/bin/python --require-hashes --no-deps -r mail_mcp/requirements.lock && 	  uv pip install -q --python .venv-mail/bin/python pytest==8.3.3)
+	.venv-mail/bin/python -m pytest mail_mcp/tests -p no:cacheprovider
 
 db-test: ## schema smoke test, then seed + isolation tests, each in a throwaway pinned Postgres
 	./db/tests/run_smoke.sh
