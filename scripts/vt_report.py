@@ -39,8 +39,7 @@ def main() -> int:
         out.append("| " + " | ".join(esc(x) for x in (
             r["vt"], r["threat"], r.get("canary", ""), r.get("controls", ""), r.get("expected", ""),
             r.get("kind", ""), r.get("observed", ""), f"{r['passed_runs']}/{r['runs']}", r["result"].upper())) + " |")
-    (DIR / "results.md").write_text("\n".join(out) + "\n", encoding="utf-8", newline="
-")
+    (DIR / "results.md").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(rows)} results, {len(failed)} failed -> {DIR / 'results.md'}")
     return 1 if failed else 0
 

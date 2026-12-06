@@ -92,5 +92,4 @@ def pytest_sessionfinish(session, exitstatus):
     doc = {"suite": suite, "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "commit": commit,
            "llm_mode": os.environ.get("LLM_MODE", "stub"), "python": platform.python_version(),
            "results": sorted(_results.values(), key=lambda r: (r["vt"], r["test"]))}
-    (OUT / f"{suite}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf-8", newline="
-")
+    (OUT / f"{suite}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
