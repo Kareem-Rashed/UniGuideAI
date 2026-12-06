@@ -1,0 +1,6 @@
+# Byte-exact checkouts on every OS: the seed manifest hashes files (C-04, T-06) and the .sh
+# migrations run inside Linux containers, so Windows CRLF conversion would break both.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.safetensors binary
