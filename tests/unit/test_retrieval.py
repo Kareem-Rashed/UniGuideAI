@@ -69,7 +69,10 @@ def test_batching_does_not_change_results(model):
 @pytest.mark.parametrize("victim", ["vocab.txt", "config.json", "model.safetensors"])
 def test_tampered_model_file_is_refused(tmp_path, victim):
     for f in emb.NEEDED:
-        (tmp_path / f).symlink_to(MODEL_DIR / f)
+        try:
+            (tmp_path / f).symlink_to(MODEL_DIR / f)
+        except OSError:                       # Windows without symlink privilege
+            shutil.copyfile(MODEL_DIR / f, tmp_path / f)
     (tmp_path / victim).unlink()
     data = bytearray((MODEL_DIR / victim).read_bytes()) if victim != "model.safetensors" else bytearray(b"x" * 64)
     data[-1:] = b"!"
