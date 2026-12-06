@@ -27,8 +27,12 @@ log = logging.getLogger("uniguide.ledger")
 
 PRICES_CHECKED = "2026-12-06"
 PRICES_PER_MTOK: dict[str, tuple[Decimal, Decimal]] = {
-    # model snapshot: (input, output)
-    "gpt-4o-mini-2024-07-18": (Decimal("0.15"), Decimal("0.60")),
+    # model: (input, output). Source: ai.google.dev/gemini-api/docs/pricing, openai.com/api/pricing.
+    # Gemini 3.x Flash is charged at its standard rate even while an introductory rate applies,
+    # so the ceiling errs on the side of refusing early (DV-12).
+    "gemini-2.5-flash": (Decimal("0.30"), Decimal("2.50")),
+    "gemini-3.8-flash": (Decimal("1.50"), Decimal("7.50")),
+    "gpt-4o-mini-2024-07-18": (Decimal("0.15"), Decimal("0.60")),   # M1 model, kept for comparison runs
 }
 BUCKETS = ("dev", "verify", "demo", "e2e", "eval")
 SESSION_TOKENS = 40_000           # ~8 full turns of a 5-step loop at ~1k tokens per step
