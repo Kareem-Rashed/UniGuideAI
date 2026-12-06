@@ -56,6 +56,9 @@ services:
       DB_PASSWORD_AUDIT_APPEND: ${DB_PASSWORD_AUDIT_APPEND:?set in .env}
       DB_PASSWORD_FLAG_ADMIN: ${DB_PASSWORD_FLAG_ADMIN:?set in .env}
       DB_PASSWORD_INGEST_WRITER: ${DB_PASSWORD_INGEST_WRITER:?set in .env}
+      DB_PASSWORD_AUDIT_READER: ${DB_PASSWORD_AUDIT_READER:?set in .env}
+      DB_PASSWORD_SPEND_LEDGER: ${DB_PASSWORD_SPEND_LEDGER:?set in .env}
+      LLM_KEY_BUCKET: ${LLM_KEY_BUCKET:-dev}
       QLLM_URL: http://qllm-worker:8001
       CAPABILITY_SIGNING_KEY: ${CAPABILITY_SIGNING_KEY:?set in .env}
       MCP_HMAC_KEY: ${MCP_HMAC_KEY:?set in .env}
@@ -95,7 +98,7 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       DB_HOST: postgres
-      DB_PASSWORD_MAIL_READER: ${DB_PASSWORD_MAIL_READER:-}
+      DB_PASSWORD_MAIL_READER: ${DB_PASSWORD_MAIL_READER:?set in .env}
     mem_limit: 256m
 
   mailpit:
@@ -128,6 +131,9 @@ services:
       DB_PASSWORD_ADVISOR_RW: ${DB_PASSWORD_ADVISOR_RW}
       DB_PASSWORD_AUDIT_APPEND: ${DB_PASSWORD_AUDIT_APPEND}
       DB_PASSWORD_FLAG_ADMIN: ${DB_PASSWORD_FLAG_ADMIN}
+      DB_PASSWORD_AUDIT_READER: ${DB_PASSWORD_AUDIT_READER}
+      DB_PASSWORD_SPEND_LEDGER: ${DB_PASSWORD_SPEND_LEDGER}
+      DB_PASSWORD_MAIL_READER: ${DB_PASSWORD_MAIL_READER}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-initdb.d:ro
