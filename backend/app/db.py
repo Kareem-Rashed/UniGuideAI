@@ -17,7 +17,8 @@ from contextlib import contextmanager
 import psycopg
 
 ROLES = frozenset({"ingest_writer", "catalog_admin", "indexer", "retriever",
-                   "dispatch_rw", "advisor_rw", "audit_append", "flag_admin"})
+                   "dispatch_rw", "advisor_rw", "audit_append", "flag_admin",
+                   "audit_reader", "spend_ledger"})
 STUDENT_ID_RE = re.compile(r"^[0-9]{7}$")
 ADVISOR_ID_RE = re.compile(r"^ADV[0-9]{3}$")
 

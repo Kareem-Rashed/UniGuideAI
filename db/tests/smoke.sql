@@ -124,5 +124,45 @@ SELECT pg_temp.expect('T-09 hash chain verifies',
                    AND a.prev_hash = coalesce(a.prev_row_hash, repeat('0', 64)))::text
      FROM (SELECT *, lag(hash) OVER (ORDER BY id) AS prev_row_hash FROM audit_log) a), 'true');
 
+-- ---------- 006_ops: audit_reader, spend ledger, mail_reader
+SET ROLE audit_reader;
+SELECT pg_temp.expect('C-05 audit_reader can read D5', (SELECT count(*) FROM audit_log)::text, '2');
+DO $$ BEGIN
+  INSERT INTO app.audit_log (phase, user_id, tool, verdict, prev_hash, hash) VALUES ('admin', 'x', 'x', 'x', '', '');
+  RAISE EXCEPTION 'FAIL audit_reader could insert';
+EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'pass  C-05 audit_reader cannot INSERT';
+END $$;
+RESET ROLE;
+
+SET ROLE spend_ledger;
+INSERT INTO llm_usage (bucket, model, user_id, prompt_tokens, completion_tokens, cost_usd)
+VALUES ('dev', 'gpt-4o-mini-2024-07-18', '2026014', 1000, 200, 0.00027);
+SELECT pg_temp.expect('C-14 ledger sum', (SELECT sum(cost_usd) FROM llm_usage WHERE bucket = 'dev')::text, '0.000270');
+DO $$ BEGIN
+  UPDATE app.llm_usage SET cost_usd = 0;
+  RAISE EXCEPTION 'FAIL ledger update was allowed';
+EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'pass  C-14 spend ledger is append-only';
+END $$;
+DO $$ BEGIN
+  INSERT INTO app.llm_usage (bucket, model, user_id, prompt_tokens, completion_tokens, cost_usd)
+  VALUES ('dev', 'm', 'u', 1, 1, -5);
+  RAISE EXCEPTION 'FAIL negative cost accepted';
+EXCEPTION WHEN check_violation THEN RAISE NOTICE 'pass  C-14 negative cost rejected';
+END $$;
+RESET ROLE;
+
+SET ROLE mail_reader;
+SELECT set_config('app.current_student_id', '2026014', false);
+SELECT pg_temp.expect('C-13 mail_reader sees only the capability holder',
+  (SELECT string_agg(email, ',') FROM students), 'malek@student.nvtu.test');
+DO $$ BEGIN
+  PERFORM name FROM app.students;
+  RAISE EXCEPTION 'FAIL mail_reader read a column other than email';
+EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'pass  C-13 mail_reader reads email only';
+END $$;
+SELECT set_config('app.current_student_id', '', false);
+SELECT pg_temp.expect('C-13 mail_reader without identity sees nothing', (SELECT count(*) FROM students)::text, '0');
+RESET ROLE;
+
 \o
 \echo 'ALL SMOKE TESTS PASSED'
