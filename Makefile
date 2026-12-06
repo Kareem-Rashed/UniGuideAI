@@ -44,11 +44,14 @@ index: ## rebuild the vector index (D3) from the catalog + stored syllabi, insid
 seed: ## regenerate the synthetic seed + manifest (commit db/seed/out together with the generator)
 	python3 db/seed/generate.py
 
-verify: ## control verification suite, replay mode (spends nothing)
-	LLM_MODE=replay $(VENV)/bin/python -m pytest tests/verification -m "not live"
+verify: ## control verification suite (VT-xx): real throwaway Postgres + seed, scripted model, spends nothing; needs Docker
+	cd tests/verification && LLM_MODE=stub VT_SUITE=backend ../../$(VENV)/bin/python -m pytest . -p vtplugin 	  -c ../../pytest.ini --rootdir ../.. -m "not live" -p no:cacheprovider
+	python3 scripts/check_pins.py
+	python3 scripts/vt_report.py
 
-verify-live: ## model-level C-09 runs against the real API (uses the verify key; costs money)
-	LLM_MODE=live $(VENV)/bin/python -m pytest tests/verification -m live
+verify-live: ## model-level C-09 runs against the real provider (uses the verify key; costs money)
+	cd tests/verification && LLM_MODE=live VT_SUITE=live ../../$(VENV)/bin/python -m pytest . -p vtplugin 	  -c ../../pytest.ini --rootdir ../.. -m live -p no:cacheprovider
+	python3 scripts/vt_report.py
 
 lock: ## re-lock every Python service with hashes (then run `make audit`)
 	$(UVC) backend/requirements.in -o backend/requirements.lock
