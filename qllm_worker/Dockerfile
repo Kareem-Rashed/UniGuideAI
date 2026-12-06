@@ -1,6 +1,9 @@
-# Base image pinned by digest (C-03, T-14; SF-01). Installs only hash-locked wheels.
-FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d
+# Base image pinned by digest (C-03, T-14; SF-01, bumped for SF-17). Installs only hash-locked wheels.
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
+# SF-19: apply Debian security updates newer than the pinned base digest (point-release lag).
+# The per-build CycloneDX SBOM records the exact package versions that result (DV-16).
+RUN apt-get update && apt-get -y upgrade --no-install-recommends && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /srv
