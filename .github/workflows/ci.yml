@@ -1,9 +1,12 @@
 # UniGuide AI CI (R9, R11, C-03). Owner: Mostafa.
 # Every action pinned to a 40-char commit SHA (tag in the comment, verified 2026-12-03; SF-05, SF-06).
 # Runs in replay/stub mode only: CI never spends LLM credit (IMPLEMENTATION.md §8).
-# Day-1 gates: unit tests, DB smoke, frontend build + npm audit, pip-audit, gitleaks.
-# Still to add (plan.md Day 2-5, Mostafa): Trivy images (SF-10), OSV-Scanner, ModelScan,
-# licence allow-list, CycloneDX SBOM + AI-BOM (SF-06), verification suite.
+# Gates (merge blocked on any failure): unit tests (backend, worker, mail-mcp), DB smoke + RLS, control
+# verification suite (real Postgres, scripted model), pin gate, frontend build + npm audit, pip-audit per
+# lockfile, gitleaks, Trivy image scan (HIGH/CRITICAL with a fix available) + per-image CycloneDX SBOM,
+# AI-BOM + licence allow-list, ModelScan over the pinned model files.
+# Tools that are not actions run as images pinned by digest (Trivy) or hash-locked wheels (ModelScan).
+# OSV-Scanner was planned; pip-audit + npm audit + Trivy cover the same advisories (DV-15).
 name: ci
 
 on:
@@ -48,6 +51,103 @@ jobs:
         run: python -m pip install --require-hashes --no-deps -r qllm_worker/requirements.lock -r qllm_worker/dev-requirements.lock
       - name: Worker tests
         run: python -m pytest qllm_worker/tests -p no:cacheprovider
+
+  mail-mcp-unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with: { python-version: "3.12" }
+      - name: Install hash-locked deps (+ test runner from the backend dev lock)
+        run: python -m pip install --require-hashes --no-deps -r mail_mcp/requirements.lock -r backend/dev-requirements.lock
+      - name: mail-mcp tests (capability verifier, frozen definition, SMTP allow-list)
+        run: python -m pytest mail_mcp/tests -p no:cacheprovider
+
+  pins:
+    # T-12/T-14: actions by commit SHA, images by digest, hashed Python locks, exact npm versions.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - run: python3 scripts/check_pins.py
+
+  verify:
+    # Control verification suite (brief §5.4): real throwaway Postgres + verified seed, every component
+    # role, scripted model (LLM_MODE=stub, spends nothing). Results uploaded as evidence.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with: { python-version: "3.12" }
+      - run: python -m pip install --require-hashes --no-deps -r backend/requirements.lock -r backend/dev-requirements.lock
+      - name: Fetch + hash-verify bge-small (VT-05/06/07)
+        run: python scripts/model_lock.py fetch --role embedding
+      - name: .env for compose config (VT-22 reads the resolved compose file; values are throwaway)
+        run: sed -E 's/=change-me$/=ci-placeholder-0123456789abcdef0123456789/' .env.example > .env
+      - name: Verification suite
+        working-directory: tests/verification
+        env: { VT_SUITE: backend, LLM_MODE: stub }
+        run: python -m pytest . -p vtplugin -c ../../pytest.ini --rootdir ../.. -m "not live" -p no:cacheprovider
+      - run: python scripts/vt_report.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2 (verified with git ls-remote 2026-12-07)
+        if: always()
+        with: { name: verification-results, path: docs/evidence/verification/ }
+
+  images:
+    # Build each service image, scan it with Trivy (fail on HIGH/CRITICAL that have a fix), and emit
+    # its CycloneDX SBOM (code dependencies + base-image packages) on every build (R11).
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend, qllm_worker, mail_mcp]
+    env:
+      TRIVY: aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - name: Build
+        run: docker build -t uniguide/${{ matrix.service }}:ci ${{ matrix.service }}
+      - name: Trivy vulnerability gate
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --quiet
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln uniguide/${{ matrix.service }}:ci
+      - name: CycloneDX SBOM
+        run: >
+          mkdir -p sbom && docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/sbom:/out" "$TRIVY"
+          image --quiet --format cyclonedx --scanners license --output /out/${{ matrix.service }}.cdx.json
+          uniguide/${{ matrix.service }}:ci
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2 (verified with git ls-remote 2026-12-07)
+        with: { name: sbom-${{ matrix.service }}, path: sbom/ }
+
+  aibom-licences:
+    # AI-BOM (models, datasets, images, MCP server, model API) + licence allow-list over every SBOM (T-19).
+    needs: images
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16  # v4.1.8 (verified with git ls-remote 2026-12-07)
+        with: { pattern: sbom-*, path: sbom, merge-multiple: true }
+      - run: python3 scripts/aibom.py --out sbom/aibom.cdx.json
+      - run: python3 scripts/check_licenses.py sbom/*.cdx.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2 (verified with git ls-remote 2026-12-07)
+        with: { name: sbom-all, path: sbom/ }
+
+  modelscan:
+    # Model-file gate: only safetensors are pinned; ModelScan must report no issues on what we load (T-05).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with: { python-version: "3.12" }
+      - run: python -m pip install --require-hashes -r ci/modelscan.lock
+      - name: Fetch + hash-verify the embedding model (the Q-LLM's 3 GB weights are scanned in the nightly job)
+        run: python scripts/model_lock.py fetch --role embedding
+      - run: modelscan -p models/cache
 
   db-smoke:
     runs-on: ubuntu-24.04

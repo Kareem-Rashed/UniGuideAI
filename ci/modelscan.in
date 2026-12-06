@@ -1,0 +1,3 @@
+# CI-only tool for the model-file gate (brief §5.5 Part B). Never installed in an app image.
+# Admitted 2026-12-07 (docs/admission-log.md). Lock: uv pip compile --generate-hashes.
+modelscan==0.8.8
