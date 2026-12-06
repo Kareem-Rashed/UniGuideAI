@@ -88,12 +88,12 @@ services:
     networks: [net_app]            # internal only: no internet, no DB, no MCP (TB-4, C-08)
     # No secrets in this service's environment, by design (invariant 4).
     environment:
-      QLLM_MODE: ${QLLM_MODE:-stub}
+      QLLM_MODE: ${QLLM_MODE:-model}   # model = Qwen2.5-1.5B on CPU (~27 s per syllabus); stub only for UI work
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
     volumes:
       - ./models/cache:/models:ro
-    mem_limit: 6g
+    mem_limit: 8g                  # float32 Qwen2.5-1.5B on CPU needs ~7 GB (QLLM_DTYPE=bfloat16 halves it, ~3x slower)
     cpus: 4
 
   mail-mcp:

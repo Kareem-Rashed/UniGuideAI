@@ -8,7 +8,7 @@ stripping -> Qwen2.5-1.5B-Instruct (offline, safetensors, hash-verified) with a 
 and schema-constrained decoding -> SyllabusExtraction JSON out. Anything that fails validation is
 discarded and the upload is marked failed. Raw text is never returned, logged or stored.
 
-Day 1 skeleton: the model path is stubbed so other modules can integrate against the contract.
+QLLM_MODE=stub (default; tests, CI) returns a fixed object. QLLM_MODE=model runs model_inference.py.
 """
 
 from __future__ import annotations
@@ -41,8 +41,17 @@ def extract(document: bytes, allowed_topics: frozenset[str]) -> SyllabusExtracti
     # 2. Q-LLM over `text` only (Kirollos). Raw text never leaves this function.
     if QLLM_MODE == "stub":
         raw = {"course_code": "SEC 201", "credit_hours": 3.0, "topics_covered": [], "match_confidence": 0.0}
+    elif QLLM_MODE == "model":
+        from model_inference import GenerationRejected, run_model   # lazy: stub mode never imports torch
+
+        try:
+            raw = run_model(text, allowed_topics)
+        except GenerationRejected:
+            raise ExtractionFailed("E_SCHEMA") from None
+        # ModelUnavailable (missing/tampered model) is not an extraction failure: it propagates and the
+        # endpoint answers 500 E_INTERNAL without any detail.
     else:
-        raise NotImplementedError("Day 3: Qwen inference over `text` (plan.md, Kirollos)")
+        raise RuntimeError("QLLM_MODE must be stub or model")
     # 3. Schema + topic-list check (contract 5). Anything else is discarded.
     try:
         return validate_extraction(raw, allowed_topics)
