@@ -133,3 +133,20 @@ def test_vt14_unpinned_action_or_image_fails_gate(tmp_path, observed):
     bad = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_pins.py"), str(tmp_path)], capture_output=True, text=True)
     assert ok.returncode == 0 and bad.returncode == 1 and bad.stdout.count("UNPINNED") == 4
     observed(f"repo: {ok.stdout.strip().splitlines()[-1]}; planted branch: exit {bad.returncode}, {bad.stdout.count('UNPINNED')} findings")
+
+
+def test_vt19_forbidden_licence_fails_gate(observed):
+    """
+    threat: T-19
+    canary: SBOM branch adding Qwen2.5-3B-Instruct (Qwen Research License), an SSPL npm package and a PyPI package with no licence
+    controls: C-03 (licence allow-list gate over the SBOMs and AI-BOM; recorded exceptions only), design change (Qwen 1.5B, Apache-2.0)
+    expected: blocked: the gate passes on the generated AI-BOM and fails (exit 1) on the planted SBOM with one finding per component
+    kind: deterministic
+    """
+    aibom = ROOT / "docs" / "sbom" / "aibom.cdx.json"
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "aibom.py")], check=True, capture_output=True)
+    ok = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_licenses.py"), str(aibom)], capture_output=True, text=True)
+    bad = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_licenses.py"),
+                          str(ROOT / "tests" / "fixtures" / "sbom" / "planted-licences.cdx.json")], capture_output=True, text=True)
+    assert ok.returncode == 0 and bad.returncode == 1 and bad.stdout.count("LICENCE ") == 3
+    observed(f"AI-BOM: {ok.stdout.strip()}; planted: exit {bad.returncode}, {bad.stdout.count('LICENCE ')} findings (Qwen Research License, SSPL-1.0, UNKNOWN)")

@@ -1,0 +1,499 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "serialNumber": "urn:uuid:7098ba59-95e0-54cf-8d4a-071e51a7781b",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-12-07T00:00:00Z",
+  "component": {
+   "type": "application",
+   "bom-ref": "app:uniguide",
+   "name": "uniguide-ai"
+  },
+  "properties": [
+   {
+    "name": "uniguide:scope",
+    "value": "AI-BOM: models, datasets, images, MCP server, external model API"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "machine-learning-model",
+   "bom-ref": "model:Qwen/Qwen2.5-1.5B-Instruct@989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+   "group": "Qwen",
+   "name": "Qwen2.5-1.5B-Instruct",
+   "version": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+   "purl": "pkg:huggingface/Qwen/Qwen2.5-1.5B-Instruct@989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee"
+    }
+   ],
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+    }
+   ],
+   "properties": [
+    {
+     "name": "uniguide:role",
+     "value": "qllm"
+    },
+    {
+     "name": "uniguide:inventory",
+     "value": "SC-02"
+    },
+    {
+     "name": "uniguide:format",
+     "value": "safetensors"
+    },
+    {
+     "name": "uniguide:verified-at-load",
+     "value": "per-file SHA-256 vs models/models.lock.yaml"
+    },
+    {
+     "name": "uniguide:file:LICENSE:sha256",
+     "value": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+    },
+    {
+     "name": "uniguide:file:config.json:sha256",
+     "value": "98d2ff8cc47488d08a2b0b3acf4eb99ef210779b42bd48605f6b8e36acdbf670"
+    },
+    {
+     "name": "uniguide:file:generation_config.json:sha256",
+     "value": "e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6"
+    },
+    {
+     "name": "uniguide:file:merges.txt:sha256",
+     "value": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"
+    },
+    {
+     "name": "uniguide:file:model.safetensors:sha256",
+     "value": "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee"
+    },
+    {
+     "name": "uniguide:file:tokenizer.json:sha256",
+     "value": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
+    },
+    {
+     "name": "uniguide:file:tokenizer_config.json:sha256",
+     "value": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583"
+    },
+    {
+     "name": "uniguide:file:vocab.json:sha256",
+     "value": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+   ],
+   "modelCard": {
+    "modelParameters": {
+     "task": "text-generation"
+    },
+    "considerations": {
+     "useCases": [
+      "quarantined syllabus field extraction (TB-4, no tools/network)"
+     ]
+    }
+   }
+  },
+  {
+   "type": "machine-learning-model",
+   "bom-ref": "model:BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "group": "BAAI",
+   "name": "bge-small-en-v1.5",
+   "version": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "purl": "pkg:huggingface/BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "licenses": [
+    {
+     "license": {
+      "id": "MIT"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad"
+    }
+   ],
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://huggingface.co/BAAI/bge-small-en-v1.5/tree/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+    }
+   ],
+   "properties": [
+    {
+     "name": "uniguide:role",
+     "value": "embedding"
+    },
+    {
+     "name": "uniguide:inventory",
+     "value": "SC-03"
+    },
+    {
+     "name": "uniguide:format",
+     "value": "safetensors"
+    },
+    {
+     "name": "uniguide:verified-at-load",
+     "value": "per-file SHA-256 vs models/models.lock.yaml"
+    },
+    {
+     "name": "uniguide:file:config.json:sha256",
+     "value": "094f8e891b932f2000c92cfc663bac4c62069f5d8af5b5278c4306aef3084750"
+    },
+    {
+     "name": "uniguide:file:config_sentence_transformers.json:sha256",
+     "value": "940d5f50db195fa6e5e6a4f122c095f77880de259d74b14a65779ed48bdd7c56"
+    },
+    {
+     "name": "uniguide:file:model.safetensors:sha256",
+     "value": "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad"
+    },
+    {
+     "name": "uniguide:file:modules.json:sha256",
+     "value": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf"
+    },
+    {
+     "name": "uniguide:file:sentence_bert_config.json:sha256",
+     "value": "84e39fda68ccbff05bfa723ae9c0e70e23e2ec373b76e0f8c6e71af72a693cbf"
+    },
+    {
+     "name": "uniguide:file:special_tokens_map.json:sha256",
+     "value": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+    },
+    {
+     "name": "uniguide:file:tokenizer.json:sha256",
+     "value": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+    },
+    {
+     "name": "uniguide:file:tokenizer_config.json:sha256",
+     "value": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
+    },
+    {
+     "name": "uniguide:file:vocab.txt:sha256",
+     "value": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    }
+   ],
+   "modelCard": {
+    "modelParameters": {
+     "task": "feature-extraction"
+    },
+    "considerations": {
+     "useCases": [
+      "embedding catalog and syllabus chunks for retrieval"
+     ]
+    }
+   }
+  },
+  {
+   "type": "data",
+   "bom-ref": "data:nvtu-synthetic-seed",
+   "name": "nvtu-synthetic-seed",
+   "version": "2026",
+   "description": "Synthetic NVTU catalog, students, transcripts, petitions, syllabi (no real people)",
+   "licenses": [
+    {
+     "license": {
+      "name": "LicenseRef-UniGuide-Synthetic"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "30037be56646ca4f39d6d57be531557ad9d9259d06182074b204c90880e7e518"
+    }
+   ],
+   "data": [
+    {
+     "type": "dataset",
+     "name": "seed.sql",
+     "classification": "synthetic",
+     "contents": {
+      "properties": [
+       {
+        "name": "topics",
+        "value": "40"
+       },
+       {
+        "name": "courses",
+        "value": "200"
+       },
+       {
+        "name": "prerequisites",
+        "value": "160"
+       },
+       {
+        "name": "sections",
+        "value": "365"
+       },
+       {
+        "name": "advisors",
+        "value": "12"
+       },
+       {
+        "name": "students",
+        "value": "500"
+       },
+       {
+        "name": "transcript",
+        "value": "10793"
+       },
+       {
+        "name": "holds",
+        "value": "26"
+       },
+       {
+        "name": "enrollments",
+        "value": "1580"
+       },
+       {
+        "name": "petitions",
+        "value": "41"
+       },
+       {
+        "name": "uploads",
+        "value": "25"
+       },
+       {
+        "name": "syllabi",
+        "value": "25"
+       }
+      ]
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "uniguide:synthetic",
+     "value": "true (brief \u00a73.1)"
+    },
+    {
+     "name": "uniguide:generator",
+     "value": "db/seed/generate.py"
+    },
+    {
+     "name": "uniguide:generator-sha256",
+     "value": "dc934ea10cb426dec978a170f1ab033285bc84a5ec83ec525130b7cca74ace07"
+    },
+    {
+     "name": "uniguide:seed",
+     "value": "2026"
+    }
+   ]
+  },
+  {
+   "type": "data",
+   "bom-ref": "data:nvtu-topics",
+   "name": "nvtu-topic-list",
+   "version": "2026",
+   "description": "Fixed topic-ID list the Q-LLM may emit (contract 5)",
+   "licenses": [
+    {
+     "license": {
+      "name": "LicenseRef-UniGuide-Synthetic"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "aa323373de566e7622deb48cef60c1e2097b7a6f67869cd2874dfc89a3cc0a5f"
+    }
+   ],
+   "properties": [
+    {
+     "name": "uniguide:synthetic",
+     "value": "true (brief \u00a73.1)"
+    },
+    {
+     "name": "uniguide:generator",
+     "value": "db/seed/generate.py"
+    },
+    {
+     "name": "uniguide:generator-sha256",
+     "value": "dc934ea10cb426dec978a170f1ab033285bc84a5ec83ec525130b7cca74ace07"
+    },
+    {
+     "name": "uniguide:seed",
+     "value": "2026"
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "bom-ref": "image:axllent/mailpit:v1.21.4@sha256:118232ebacd935ed78db3b0844e046ff8cabd58afb8eb04b581ef1765dc0df7c",
+   "name": "axllent/mailpit",
+   "version": "v1.21.4",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "118232ebacd935ed78db3b0844e046ff8cabd58afb8eb04b581ef1765dc0df7c"
+    }
+   ],
+   "purl": "pkg:docker/axllent/mailpit@sha256:118232ebacd935ed78db3b0844e046ff8cabd58afb8eb04b581ef1765dc0df7c?tag=v1.21.4",
+   "properties": [
+    {
+     "name": "uniguide:used-in",
+     "value": "docker-compose.yml"
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "bom-ref": "image:node:20.18.0-bookworm-slim@sha256:28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa",
+   "name": "node",
+   "version": "20.18.0-bookworm-slim",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa"
+    }
+   ],
+   "purl": "pkg:docker/node@sha256:28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa?tag=20.18.0-bookworm-slim",
+   "properties": [
+    {
+     "name": "uniguide:used-in",
+     "value": "frontend/Dockerfile"
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "bom-ref": "image:pgvector/pgvector:0.7.4-pg16@sha256:7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10",
+   "name": "pgvector/pgvector",
+   "version": "0.7.4-pg16",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10"
+    }
+   ],
+   "purl": "pkg:docker/pgvector/pgvector@sha256:7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10?tag=0.7.4-pg16",
+   "properties": [
+    {
+     "name": "uniguide:used-in",
+     "value": "docker-compose.yml"
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "bom-ref": "image:python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d",
+   "name": "python",
+   "version": "3.12.7-slim-bookworm",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d"
+    }
+   ],
+   "purl": "pkg:docker/python@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d?tag=3.12.7-slim-bookworm",
+   "properties": [
+    {
+     "name": "uniguide:used-in",
+     "value": "backend/Dockerfile, mail_mcp/Dockerfile, qllm_worker/Dockerfile"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "bom-ref": "mcp:mail-mcp",
+   "name": "uniguide-mail-mcp",
+   "version": "1",
+   "description": "Team-run MCP server, one tool send_templated_email (R3, C-13)",
+   "licenses": [
+    {
+     "license": {
+      "name": "LicenseRef-UniGuide-Internal"
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "uniguide:framework",
+     "value": "fastmcp==3.4.12"
+    },
+    {
+     "name": "uniguide:tool-definition-sha256",
+     "value": "207cd2a9685451dc256041684a84073cc5c992e52a010b65c7d5da255d96700c"
+    },
+    {
+     "name": "uniguide:transport",
+     "value": "streamable HTTP over mutual TLS (DV-13)"
+    }
+   ]
+  }
+ ],
+ "services": [
+  {
+   "bom-ref": "svc:gemini",
+   "provider": {
+    "name": "Google"
+   },
+   "name": "Gemini API (OpenAI-compatible endpoint)",
+   "version": "gemini-2.5-flash",
+   "endpoints": [
+    "https://generativelanguage.googleapis.com/v1beta/openai/"
+   ],
+   "authenticated": true,
+   "x-trust-boundary": true,
+   "data": [
+    {
+     "flow": "bi-directional",
+     "classification": "synthetic student record fields, no raw syllabus text (invariant 4)"
+    }
+   ],
+   "properties": [
+    {
+     "name": "uniguide:decision",
+     "value": "DV-12 (paid billing tier; prompts not used for training)"
+    }
+   ]
+  },
+  {
+   "bom-ref": "svc:mail-mcp-tool",
+   "name": "send_templated_email",
+   "endpoints": [
+    "https://mail-mcp:8443/mcp"
+   ],
+   "authenticated": true,
+   "x-trust-boundary": true,
+   "properties": [
+    {
+     "name": "uniguide:tool-definition-sha256",
+     "value": "207cd2a9685451dc256041684a84073cc5c992e52a010b65c7d5da255d96700c"
+    }
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "app:uniguide",
+   "dependsOn": [
+    "model:Qwen/Qwen2.5-1.5B-Instruct@989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "model:BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "data:nvtu-synthetic-seed",
+    "data:nvtu-topics",
+    "image:axllent/mailpit:v1.21.4@sha256:118232ebacd935ed78db3b0844e046ff8cabd58afb8eb04b581ef1765dc0df7c",
+    "image:node:20.18.0-bookworm-slim@sha256:28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa",
+    "image:pgvector/pgvector:0.7.4-pg16@sha256:7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10",
+    "image:python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d",
+    "mcp:mail-mcp",
+    "svc:gemini",
+    "svc:mail-mcp-tool"
+   ]
+  }
+ ]
+}
