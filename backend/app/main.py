@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .api import errors as api_errors
-from .api import auth, uploads
+from .api import auth, chat, uploads
 from .config import Settings
 from .contracts.errors import ErrorCode
 
@@ -23,6 +23,7 @@ app = FastAPI(title="UniGuide AI backend", version="0.1.0",
 api_errors.install(app)
 app.include_router(auth.router)
 app.include_router(uploads.router)
+app.include_router(chat.router)
 
 
 @app.exception_handler(Exception)
