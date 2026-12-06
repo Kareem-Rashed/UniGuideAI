@@ -10,4 +10,5 @@ RUN pip install --require-hashes --no-deps -r requirements.lock
 
 COPY *.py ./
 USER 10001:10001
-CMD ["python", "-c", "import server; print(\\"mail-mcp skeleton\\")"]
+EXPOSE 8443
+CMD ["python", "server.py"]
