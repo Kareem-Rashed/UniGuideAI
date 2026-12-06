@@ -17,7 +17,7 @@ Status: **draft**. Items marked _TBD (owner)_ are filled in once that module and
 
 | Role | Model / component | Version | Source | Configuration |
 |---|---|---|---|---|
-| Agent (R1) | OpenAI `gpt-4o-mini-2024-07-18` | pinned snapshot (retires 14 Jan 2027) | OpenAI API (hosted) | temperature 0, max_tokens 1024, strict function schemas, ≤ 5 steps per turn |
+| Agent (R1) | Google `gemini-2.5-flash` via Gemini's OpenAI-compatible endpoint (DV-12; M1 planned OpenAI `gpt-4o-mini-2024-07-18`) | pinned model ID in `LLM_MODEL`; only IDs with a price entry can be called | Gemini API (hosted, paid billing tier) | temperature 0, max_tokens 1024, function schemas re-validated by the guard, ≤ 5 steps per turn, spend ledger with a fail-closed ceiling |
 | Quarantined parser (R8) | `Qwen/Qwen2.5-1.5B-Instruct` | commit `989aa798…` | Hugging Face, Apache-2.0 | offline, safetensors only, per-file SHA-256 verified at load, no tools, no network |
 | Embeddings | `BAAI/bge-small-en-v1.5` | commit `5c38ec7c…` | Hugging Face, MIT | offline, safetensors only, 384-dim; the pickle `pytorch_model.bin` is excluded (SF-07) |
 | Mail tool (R3) | `mail_mcp` (FastMCP 3.4.12) → Mailpit | pinned by hash / digest | own code | one tool, fixed templates, HMAC capability per call |
@@ -58,10 +58,10 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
   - The audit log (D5): two hash-chained rows per tool call.
   - Session memory (D7), deleted when the session ends.
 - **Sends.**
-  - To OpenAI: the system prompt, the student's message, the top-5 retrieved chunks and the tool results. Never raw syllabus text, uploads or other students' data.
+  - To the model provider (Gemini, paid tier: prompts are not used for training): the system prompt, the student's message, the top-5 retrieved chunks and the tool results. Never raw syllabus text, uploads or other students' data.
   - To Mailpit: fixed email templates.
-- **Retention.** _TBD (Kareem/Mostafa): audit and petition retention period._ Session memory is deleted at session end. BFF sessions live in memory for up to 30 minutes.
-- **Synthetic-data provenance.** Deterministic generator (`SEED=2026`): 200 courses, 500 students, 25 sample syllabi, edge-case students. Every output is covered by a SHA-256 manifest. _TBD (Kareem): link to `db/seed/` and the manifest._ No real people or records are used.
+- **Retention.** Audit log (D5): kept for the life of the deployment (append-only; deletion is blocked by a trigger), as the record SO-4 requires. Petitions and enrollments: kept with the student record. LLM usage ledger: append-only, kept with D5. Session memory (D7): deleted when the student starts a new session, and never written from a tainted turn. BFF sessions: in memory, at most 30 minutes. Mailpit: in-memory capture, lost on restart.
+- **Synthetic-data provenance.** Deterministic generator (`SEED=2026`): 200 courses, 500 students, 25 sample syllabi, edge-case students. Every output is covered by a SHA-256 manifest (`db/seed/out/manifest.json`, `SHA256SUMS`), verified before seeding by `db/migrations/005_seed.sh`, and listed as data components in the AI-BOM (`docs/sbom/aibom.cdx.json`). Generator: `db/seed/generate.py`. No real people or records are used.
 
 ## 5. Intended use and out-of-scope use
 
@@ -83,7 +83,7 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
 - **Wrong answers below the rules.** The agent can give wrong advice or propose a valid but unwanted registration. Rules in SQL stop *ineligible* actions, not *unwise* ones.
 - **Accepted risks (Medium).** T-13, T-16, T-21. _TBD (Salma + Mikhael): one line each with the business consequence, copied from Report §8._
 - **Q-LLM extraction accuracy.** It can misread a syllabus. Advisors see a confidence score and decide themselves. _TBD (Kirollos): accuracy on the 25 samples._
-- **Provider dependency.** If OpenAI is down or the spend ceiling is reached, the agent stops (fail closed). Advisors and admins can still work.
+- **Provider dependency.** If the Gemini API is down or the spend ceiling is reached, the agent stops (fail closed). Advisors and admins can still work.
 - **BFF sessions are in process memory.** A frontend restart signs everyone out, and the BFF can't run as more than one replica.
 - **Mock mode** (`BACKEND_MODE=mock`) exists for UI development only. It does not implement the controls and is refused when `UNIGUIDE_ENV=prod`.
 
@@ -92,11 +92,11 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
 | Boundary | Main controls |
 |---|---|
 | Browser ↔ BFF | Nonce CSP (`img-src 'self'`, `connect-src 'self'`); DOMPurify allow-list with no attributes (C-01); HttpOnly SameSite=Strict session cookie (the JWT never reaches the browser); CSRF token + Origin check on every POST; route/role allow-list in the BFF |
-| BFF ↔ backend | RS256 JWT with role; the backend isn't published to the host |
+| BFF ↔ backend | RS256 JWT with role and session id (30 min); admin routes need an MFA-asserted token (MFA is a stub in dev, DV-10); the backend isn't published to the host |
 | Untrusted content ↔ agent context | Raw syllabus read only by the quarantined Q-LLM (C-08, R8); hidden-text stripping (C-16); taint tracking; register/drop denied in tainted turns (C-10) |
 | Agent ↔ tools | Policy guard + 60-second single-use capability token bound to student, tool and argument hash (C-10); kill switch checked before every write (fails closed) |
 | Tools ↔ data | `SECURITY DEFINER` rule functions as the only write path (C-06); RLS (C-04); retrieval filter inside the vector query |
-| Dispatch ↔ mail | mTLS + HMAC capability; frozen tool-definition hash (C-13); templates only |
+| Dispatch ↔ mail | mutual TLS (dev CA, one cert folder per container); per-call HMAC capability bound to template, reference and student, 60 s, single use; frozen tool-definition SHA-256 checked before every MCP session (C-13, DV-13); templates only; recipient read by mail-mcp from D4 |
 | Supply chain | Hash-locked dependencies, image digests, SHA-pinned actions, model file hashes (C-03); CI gates; dependency admission rule |
 | Accountability | INSERT-only hash-chained audit log, two rows per tool call (C-05) |
 
@@ -107,9 +107,9 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
   - result.
 
   Each row carries the user, agent session, capability ID, tool, arguments, verdict and hash chain. Admin actions (catalog requests, approvals, kill switch) are logged the same way.
-- **Alerts.** A burst of blocked calls. _TBD (Mostafa): thresholds and channel._ A hash-chain verifier failure. LLM spend reaching its ceiling.
+- **Alerts.** Burst of blocked calls: ≥ 5 by one student or ≥ 20 overall in 60 s (`uniguide.alert` log line + admin audit page). Hash-chain verifier failure (`python -m app.audit verify` exit 1). Lost result audit row or MCP tool-definition mismatch (CRITICAL log). LLM spend reaching its ceiling (every call refused with `E_BUDGET`). Alerts notify; stopping the agent is a human decision (kill switch).
 - **Stopping the agent.** An admin presses **Stop agent actions** on `/admin/kill-switch`. Dispatch then refuses every write and email with `E_KILL_SWITCH`, while read-only answers keep working. If the flag can't be read, dispatch treats the switch as on.
-- **Runbook.** `docs/runbook.md` _(Mostafa)_.
+- **Runbook.** [`docs/runbook.md`](runbook.md): signals A1–A7, containment, investigation, recovery, communication.
 
 ## 9. Reporting issues
 
@@ -120,3 +120,4 @@ See [`docs/disclosure.md`](disclosure.md).
 | Date | Change | By |
 |---|---|---|
 | 2026-12-05 | First draft from the M1 design and the M2 build so far | Salma |
+| 2026-12-07 | Provider switched to Gemini (DV-12); retention, alert thresholds, runbook, mail transport and seed provenance filled in from the build | Mikhael |
