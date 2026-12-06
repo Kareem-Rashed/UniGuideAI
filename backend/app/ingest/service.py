@@ -10,12 +10,14 @@ ever be the authenticated student (RLS WITH CHECK enforces it again).
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from .. import db
+from ..security.tokens import mint_upload_token, verify_upload_token
 from .checks import UploadRejected, decode_upload
 from .worker_client import Outcome
 from .worker_client import extract as worker_extract
@@ -50,6 +52,10 @@ def handle_upload(student_id: str, filename: str, content_b64: str, *,
                   on_parsed: Callable[[str], None] = _index) -> UploadView:
     """student_id MUST come from the verified token (invariant 3). Raises UploadRejected."""
     name, data = decode_upload(filename, content_b64)
+    # OBO token (C-04, §6.7): issued for exactly these bytes and this student, single use, 5 min.
+    # The D1 owner below comes from verifying it, not from the argument passed down the call chain.
+    digest = hashlib.sha256(data).hexdigest()
+    obo = mint_upload_token(student_id=student_id, content_sha256=digest)
 
     with connect("ingest_writer", student_id=student_id) as conn:
         upload_id, created_at = conn.execute(
@@ -62,7 +68,8 @@ def handle_upload(student_id: str, filename: str, content_b64: str, *,
 
     if outcome.extraction is not None:
         e = outcome.extraction
-        with connect("ingest_writer", student_id=student_id) as conn:
+        owner = verify_upload_token(obo, content_sha256=digest)
+        with connect("ingest_writer", student_id=owner) as conn:
             (syllabus_id,) = conn.execute(
                 "INSERT INTO syllabi (upload_id, owner_student_id, course_code, credit_hours, "
                 "topics_covered, match_confidence) VALUES (%s, app.current_student(), %s, %s, %s, %s) "
