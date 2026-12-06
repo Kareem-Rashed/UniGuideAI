@@ -1,0 +1,10 @@
+No settings file detected at D:\_ University\07. Fall 2026\Courses\06. AI Security\AI Security Project\UniGuideAI\modelscan-settings.toml. Using defaults. 
+
+
+--- Summary ---
+
+ No issues found! 🎉
+
+--- Skipped --- 
+
+Total skipped: 14 - run with --show-skipped to see the full list.
