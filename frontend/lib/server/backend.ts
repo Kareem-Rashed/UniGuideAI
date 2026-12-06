@@ -42,7 +42,7 @@ export async function callBackend(
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(150_000),   // a first syllabus upload pays the Q-LLM load (~50 s) + extraction (~27 s)
     });
     const text = await r.text();
     let parsed: unknown;

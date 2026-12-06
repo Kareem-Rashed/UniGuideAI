@@ -5,5 +5,7 @@ transformers==5.25.1      # SC-12; was 4.46.2 (SF-14). trust_remote_code=False, 
 safetensors==0.8.0        # SC-13; was 0.4.5, required by transformers 5.x (SF-14)
 fastapi==0.165.0          # SC-06; internal endpoint, net_app only (SF-12)
 uvicorn==0.32.0           # SC-19
-# torch: required by transformers to run the model; NOT in the M1 inventory (SF-09).
-# Add the CPU wheel here only after the admission check + inventory row.
+# torch 2.15.0 CPU-only (SF-09; admission-log 2026-12-07). Official PyTorch CPU index, pinned as direct
+# wheel URLs (one per platform) so no other package can be resolved from that index. Hashes come from the lock.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-win_amd64.whl ; sys_platform == 'win32'
