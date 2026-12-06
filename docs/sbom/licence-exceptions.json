@@ -1,0 +1,26 @@
+[
+  {
+    "component": "PyMuPDF",
+    "licence": "AGPL-3.0",
+    "scope": "qllm-worker image only (TB-4)",
+    "justification": "M1 SC-10: text-only PDF extraction runs only inside the quarantined worker, which is not distributed or offered as a network service to third parties; course project, no redistribution. Revisit before any production use.",
+    "agreed_by": "Team (M1 inventory SC-10)",
+    "date": "2026-12-07"
+  },
+  {
+    "component": "PyMuPDF",
+    "licence": "AGPL-3.0-only",
+    "scope": "qllm-worker image only (TB-4)",
+    "justification": "Same as above; scanners report the SPDX id with the -only suffix.",
+    "agreed_by": "Team (M1 inventory SC-10)",
+    "date": "2026-12-07"
+  },
+  {
+    "component": "pymupdf",
+    "licence": "*",
+    "scope": "qllm-worker image only (TB-4)",
+    "justification": "Same as above; the wheel declares 'Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License'.",
+    "agreed_by": "Team (M1 inventory SC-10)",
+    "date": "2026-12-07"
+  }
+]

@@ -1,0 +1,38 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "components": [
+  {
+   "type": "machine-learning-model",
+   "name": "Qwen2.5-3B-Instruct",
+   "version": "x",
+   "purl": "pkg:huggingface/Qwen/Qwen2.5-3B-Instruct@x",
+   "licenses": [
+    {
+     "license": {
+      "name": "Qwen Research License"
+     }
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "left-pad-pro",
+   "version": "1.0.0",
+   "purl": "pkg:npm/left-pad-pro@1.0.0",
+   "licenses": [
+    {
+     "license": {
+      "id": "SSPL-1.0"
+     }
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "mystery",
+   "version": "0.1",
+   "purl": "pkg:pypi/mystery@0.1"
+  }
+ ]
+}
