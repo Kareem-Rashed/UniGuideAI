@@ -1,7 +1,7 @@
 {
  "suite": "backend",
- "generated": "2026-12-07T00:24:29+0200",
- "commit": "6c85856",
+ "generated": "2026-12-07T02:07:38+0200",
+ "commit": "b33c079",
  "llm_mode": "stub",
  "python": "3.12.16",
  "results": [
@@ -248,6 +248,19 @@
    "expected": "blocked: 4th open petition E_PETITION_CAP; 6th of the day E_PETITION_RATE",
    "kind": "deterministic",
    "observed": "student A: ['OK', 'OK', 'OK', 'E_PETITION_CAP']; student B 6th of the day: E_PETITION_RATE",
+   "runs": 1,
+   "passed_runs": 1,
+   "result": "pass"
+  },
+  {
+   "vt": "VT-19",
+   "test": "tests/verification/test_vt_supply.py::test_vt19_forbidden_licence_fails_gate",
+   "threat": "T-19",
+   "canary": "SBOM branch adding Qwen2.5-3B-Instruct (Qwen Research License), an SSPL npm package and a PyPI package with no licence",
+   "controls": "C-03 (licence allow-list gate over the SBOMs and AI-BOM; recorded exceptions only), design change (Qwen 1.5B, Apache-2.0)",
+   "expected": "blocked: the gate passes on the generated AI-BOM and fails (exit 1) on the planted SBOM with one finding per component",
+   "kind": "deterministic",
+   "observed": "AI-BOM: licence gate: OK (4 gated components in 1 file(s), 0 finding(s)); planted: exit 1, 3 findings (Qwen Research License, SSPL-1.0, UNKNOWN)",
    "runs": 1,
    "passed_runs": 1,
    "result": "pass"
