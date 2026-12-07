@@ -2,26 +2,47 @@
 
 Advising and registration agent for the fictional Nile Valley Technical University (AI Security, Milestone 2). **All data is synthetic.** Mail goes only to a local Mailpit sink.
 
+Security documentation: [threat-model deviations](docs/deviations.md) · [verification results](docs/evidence/verification/results.md) · [traceability matrix + inventory + remediation log](docs/traceability/) · [SBOM / AI-BOM](docs/sbom/) · [runbook](docs/runbook.md) · [system card](docs/system_card.md) · [AI-assisted development policy](docs/ai-assisted-development.md)
+
 **Start here:** read [IMPLEMENTATION.md](IMPLEMENTATION.md) in full before writing code. The schedule and owners are in [plan.md](plan.md), and AI-assistant rules are in [.cursorrules](.cursorrules).
 
 ## Run it locally
 
-Requirements: Docker with Compose v2, Python 3.12, [uv](https://github.com/astral-sh/uv), Node 20.
+Requirements: Docker with Compose v2 (about 10 GB free RAM for the stack: the Q-LLM worker alone uses ~7 GB), Python 3.12,
+[uv](https://github.com/astral-sh/uv), Node 20, openssl.
 
 ```bash
-make env       # writes .env with random local secrets (git-ignored); add your dev OpenAI key only if you need live mode
-make venv      # .venv from hash-locked requirements
-make test      # unit tests
-make db-test   # schema / RLS / enrollment rules / audit chain smoke test in a throwaway Postgres
-make up        # build + start the stack
+make env       # writes .env with random local secrets (git-ignored)
+make certs     # dev CA + mTLS certs for Tool dispatch <-> mail-mcp (git-ignored certs/)
+make models    # fetch + hash-verify the pinned models (~3.2 GB into models/cache/, git-ignored)
+make up        # build + start the stack (postgres, mailpit, mail-mcp, qllm-worker, backend, frontend)
+make index     # embed the catalog + stored syllabi into D3 (inside the backend container)
 ```
 
-- Portal: http://127.0.0.1:3000
+- Portal: http://127.0.0.1:3000. Development sign-in, no password: `malek` and `nour` (students), `advisor1`, `admin1`, `admin2`.
 - Captured email (Mailpit): http://127.0.0.1:8025
-- The backend isn't published to the host. Only the Next.js BFF reaches it.
-- UI without the backend: `cd frontend && npm ci && npm run build && BACKEND_MODE=mock SESSION_SECRET=<32+ chars> npm start` (use a production build: `npm run dev` injects inline styles that the nonce CSP blocks). Mock users: `malek`, `nour` (students), `advisor1`, `admin1`, `admin2`. Mock mode does not implement the real controls; verification tests run against the real backend.
+- The backend and the worker are not published to the host. Only the Next.js BFF reaches the backend.
+- Seed data is generated deterministically (`make seed`, `SEED=2026`) and verified against its SHA-256 manifest when the database
+  first starts (`db/migrations/005_seed.sh`). All data is synthetic.
+- The agent model: put the Gemini key in `.env` as `LLM_API_KEY=`, set `LLM_MODE=live` and a spend ceiling
+  (`LLM_SPEND_CEILING_USD=5`), then `docker compose up -d backend`. Without a key the agent runs in `stub` mode (fixed reply),
+  and every other path (uploads, advisor, admin, mail) still works.
+- The first syllabus upload after start waits for the Q-LLM to finish loading (about a minute on CPU).
 
-The local models (Qwen2.5-1.5B-Instruct, bge-small-en-v1.5) are fetched and hash-verified with `make models`. That downloads about 3.2 GB into `models/cache/`, which is git-ignored. Services load them offline.
+## Tests and evidence (one command each)
+
+```bash
+make venv && make test      # backend unit tests (no network, no model calls)
+make test-worker            # Q-LLM worker: extraction, hidden-text stripping, model loader integrity
+make test-mail              # mail-mcp: capability verifier, frozen tool definition, SMTP allow-list
+make db-test                # schema / RLS / rule functions / audit chain smoke test + seeded isolation tests
+make verify                 # control verification suite (VT-xx) on a throwaway seeded Postgres; writes docs/evidence/verification/results.md
+make verify-live            # model-level C-09 runs against the real provider (needs LLM_API_KEY; costs a little)
+```
+
+On Windows without `make`, run the commands from the Makefile in Git Bash (use `.venv/Scripts/python.exe` for `.venv/bin/python`).
+UI without the backend: `cd frontend && npm ci && npm run build && BACKEND_MODE=mock SESSION_SECRET=<32+ chars> npm start`.
+Mock mode does not implement the controls.
 
 ## Layout
 
