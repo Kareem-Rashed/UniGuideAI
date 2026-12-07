@@ -1,7 +1,7 @@
 # UniGuide AI — System Card (brief Appendix B)
 
 Owner: Salma (Product Owner). Written for the engineers, security reviewers and operators of UniGuide AI.
-Status: **draft**. Items marked _TBD (owner)_ are filled in once that module and its verification results land.
+Status: **M2 build** (2026-12-07). Items marked _TBD_ wait on the live model-level runs.
 
 ## 1. System overview
 
@@ -81,8 +81,11 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
   - the SQL enrollment rules;
   - having no approval tool.
 - **Wrong answers below the rules.** The agent can give wrong advice or propose a valid but unwanted registration. Rules in SQL stop *ineligible* actions, not *unwise* ones.
-- **Accepted risks (Medium).** T-13, T-16, T-21. _TBD (Salma + Mikhael): one line each with the business consequence, copied from Report §8._
-- **Q-LLM extraction accuracy.** It can misread a syllabus. Advisors see a confidence score and decide themselves. _TBD (Kirollos): accuracy on the 25 samples._
+- **Accepted risks (Medium).**
+  - **T-13** System prompt / schema leakage: the prompt can be coaxed out of the model. It holds no secrets, keys, hostnames or table names, and tool errors are fixed codes, so the business consequence is minor embarrassment, not access.
+  - **T-16** Provider retention: prompts go to Google's paid Gemini tier (not used for training). Only synthetic data and no raw syllabus text are sent; consequence if the terms changed: synthetic records exposed to the provider.
+  - **T-21** Stolen admin session: MFA is a stub in development (DV-10). A single stolen admin session still cannot change the catalog (second admin required) but can flip the kill switch, which stops the agent's side effects (availability loss for students, no data or rule change).
+- **Q-LLM extraction accuracy.** It can misread a syllabus. Advisors see a confidence score and decide themselves. On 20 synthetic syllabi: course code 20/20, credit hours 20/20, topic F1 0.97 (precision 1.00, recall 0.93); ~27 s per extraction on a laptop CPU, ~70 s in the 4-CPU container (`docs/evidence/qllm-eval.txt`). The synthetic syllabi name topics exactly as the list does, so these are upper bounds; the team's 25 real sample syllabi are still to be measured. `match_confidence` is a heuristic, not a calibrated probability (DV-17).
 - **Provider dependency.** If the Gemini API is down or the spend ceiling is reached, the agent stops (fail closed). Advisors and admins can still work.
 - **BFF sessions are in process memory.** A frontend restart signs everyone out, and the BFF can't run as more than one replica.
 - **Mock mode** (`BACKEND_MODE=mock`) exists for UI development only. It does not implement the controls and is refused when `UNIGUIDE_ENV=prod`.
