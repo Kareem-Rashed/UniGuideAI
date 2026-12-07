@@ -29,6 +29,25 @@ ALLOWED_TOPICS = frozenset(json.loads(Path(__file__).with_name("topics.json").re
 app = FastAPI(title="qllm-worker", docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@app.on_event("startup")
+def _warm_up() -> None:
+    """In model mode, hash-verify and load Qwen in the background at start-up (C-03, T-05): a tampered
+    model is refused before any student request, and the first upload doesn't pay the ~50-90 s load."""
+    import os
+    import threading
+    if os.environ.get("QLLM_MODE", "stub") != "model":
+        return
+
+    def load() -> None:
+        try:
+            from model_inference import _load_engine
+            _load_engine()
+            log.warning("Q-LLM loaded and hash-verified")
+        except Exception as exc:                 # ModelIntegrityError etc.: requests will fail closed (500)
+            log.error("Q-LLM failed to load: %s", type(exc).__name__)
+    threading.Thread(target=load, name="qllm-warmup", daemon=True).start()
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
