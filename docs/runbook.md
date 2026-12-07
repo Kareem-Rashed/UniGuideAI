@@ -13,6 +13,7 @@ One page. For the on-call engineer (Mostafa; backup: Mikhael). Commands assume t
 | A5 | `mail-mcp tool definition does not match the frozen pin` (CRITICAL) | backend log | mail-mcp or FastMCP changed (T-10); mail is already failing closed |
 | A6 | `E_BUDGET` from every turn; ledger near `LLM_SPEND_CEILING_USD` | chat replies, `llm_usage` | Runaway use or a loop (T-08); calls are already being refused |
 | A7 | Unexpected mail in Mailpit (http://127.0.0.1:8025) | Mailpit | Template/recipient bug; the sink is local, nothing leaves |
+| A8 | `provider served model X for pinned Y` (WARNING, `uniguide.llm`) | backend log | The provider aliased the pinned model ID to another model (DV-18). Deterministic controls are unaffected; re-run `make verify-live` before trusting the C-09 fraction, then pin the new ID through a reviewed PR |
 
 ## 2. Contain (first 5 minutes)
 

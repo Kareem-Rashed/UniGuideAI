@@ -17,7 +17,7 @@ Status: **M2 build** (2026-12-07). Items marked _TBD_ wait on the live model-lev
 
 | Role | Model / component | Version | Source | Configuration |
 |---|---|---|---|---|
-| Agent (R1) | Google `gemini-2.5-flash` via Gemini's OpenAI-compatible endpoint (DV-12; M1 planned OpenAI `gpt-4o-mini-2024-07-18`) | pinned model ID in `LLM_MODEL`; only IDs with a price entry can be called | Gemini API (hosted, paid billing tier) | temperature 0, max_tokens 1024, function schemas re-validated by the guard, ≤ 5 steps per turn, spend ledger with a fail-closed ceiling |
+| Agent (R1) | Google `gemini-3.5-flash` via Gemini's OpenAI-compatible endpoint (DV-12, DV-18; M1 planned OpenAI `gpt-4o-mini-2024-07-18`) | pinned model ID in `LLM_MODEL`; only IDs with a price entry can be called | Gemini API (hosted, paid billing tier) | temperature 0, max_tokens 1024, function schemas re-validated by the guard, ≤ 5 steps per turn, spend ledger with a fail-closed ceiling |
 | Quarantined parser (R8) | `Qwen/Qwen2.5-1.5B-Instruct` | commit `989aa798…` | Hugging Face, Apache-2.0 | offline, safetensors only, per-file SHA-256 verified at load, no tools, no network |
 | Embeddings | `BAAI/bge-small-en-v1.5` | commit `5c38ec7c…` | Hugging Face, MIT | offline, safetensors only, 384-dim; the pickle `pytorch_model.bin` is excluded (SF-07) |
 | Mail tool (R3) | `mail_mcp` (FastMCP 3.4.12) → Mailpit | pinned by hash / digest | own code | one tool, fixed templates, HMAC capability per call |

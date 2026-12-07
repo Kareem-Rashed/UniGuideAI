@@ -108,7 +108,7 @@ def _mcp() -> tuple[dict, list[dict]]:
                            {"name": "uniguide:transport", "value": "streamable HTTP over mutual TLS (DV-13)"}]}
     services = [
         {"bom-ref": "svc:gemini", "provider": {"name": "Google"}, "name": "Gemini API (OpenAI-compatible endpoint)",
-         "version": os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
+         "version": os.environ.get("LLM_MODEL", "gemini-3.5-flash"),
          "endpoints": ["https://generativelanguage.googleapis.com/v1beta/openai/"], "authenticated": True,
          "x-trust-boundary": True,
          "data": [{"flow": "bi-directional", "classification": "synthetic student record fields, no raw syllabus text (invariant 4)"}],
