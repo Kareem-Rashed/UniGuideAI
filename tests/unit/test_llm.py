@@ -106,3 +106,22 @@ def test_replay_hit_and_miss(tmp_path, monkeypatch):
         m.complete(MSGS, TOOLS, user_id="2026014", session=None)
     (tmp_path / f"{llm.request_key('gemini-2.5-flash', MSGS, TOOLS)}.json").write_text(json.dumps(RAW))
     assert m.complete(MSGS, TOOLS, user_id="2026014", session=None).tool_calls[0].name == "check_section"
+
+
+def test_aliased_model_is_logged_and_charged_at_the_pin(caplog):
+    """DV-18: the provider answered a pinned ID with a newer model. The call works, but the operator sees it."""
+    db = FakeDB([[(Decimal("0"), 0, 0)], None])
+    raw = dict(RAW, model="models/gemini-3.6-flash")
+    m = llm.Llm(cfg("live"), ledger=ledger(db), client_factory=lambda c: FakeClient(raw))
+    with caplog.at_level("WARNING", logger="uniguide.llm"):
+        m.complete(MSGS, TOOLS, user_id="2026014", session=None)
+    assert "served model gemini-3.6-flash for pinned gemini-2.5-flash" in caplog.text
+    assert db.calls[-1][2][1] == "gemini-2.5-flash"          # ledger row uses the pinned model's price
+
+
+def test_same_model_is_not_logged(caplog):
+    db = FakeDB([[(Decimal("0"), 0, 0)], None])
+    m = llm.Llm(cfg("live"), ledger=ledger(db), client_factory=lambda c: FakeClient(dict(RAW, model="models/gemini-2.5-flash")))
+    with caplog.at_level("WARNING", logger="uniguide.llm"):
+        m.complete(MSGS, TOOLS, user_id="2026014", session=None)
+    assert "served model" not in caplog.text

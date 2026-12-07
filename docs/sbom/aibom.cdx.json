@@ -1,7 +1,7 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.6",
- "serialNumber": "urn:uuid:7098ba59-95e0-54cf-8d4a-071e51a7781b",
+ "serialNumber": "urn:uuid:3baa6aa2-2e10-5a40-9979-52e8329267d5",
  "version": 1,
  "metadata": {
   "timestamp": "2026-12-07T00:00:00Z",
@@ -352,16 +352,16 @@
   },
   {
    "type": "container",
-   "bom-ref": "image:node:20.18.0-bookworm-slim@sha256:28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa",
+   "bom-ref": "image:node:20.20.2-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0",
    "name": "node",
-   "version": "20.18.0-bookworm-slim",
+   "version": "20.20.2-bookworm-slim",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa"
+     "content": "2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0"
     }
    ],
-   "purl": "pkg:docker/node@sha256:28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa?tag=20.18.0-bookworm-slim",
+   "purl": "pkg:docker/node@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0?tag=20.20.2-bookworm-slim",
    "properties": [
     {
      "name": "uniguide:used-in",
@@ -390,16 +390,16 @@
   },
   {
    "type": "container",
-   "bom-ref": "image:python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d",
+   "bom-ref": "image:python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
    "name": "python",
-   "version": "3.12.7-slim-bookworm",
+   "version": "3.12.16-slim-bookworm",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d"
+     "content": "44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
     }
    ],
-   "purl": "pkg:docker/python@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d?tag=3.12.7-slim-bookworm",
+   "purl": "pkg:docker/python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64?tag=3.12.16-slim-bookworm",
    "properties": [
     {
      "name": "uniguide:used-in",
@@ -443,7 +443,7 @@
     "name": "Google"
    },
    "name": "Gemini API (OpenAI-compatible endpoint)",
-   "version": "gemini-2.5-flash",
+   "version": "gemini-3.5-flash",
    "endpoints": [
     "https://generativelanguage.googleapis.com/v1beta/openai/"
    ],
@@ -487,9 +487,9 @@
     "data:nvtu-synthetic-seed",
     "data:nvtu-topics",
     "image:axllent/mailpit:v1.21.4@sha256:118232ebacd935ed78db3b0844e046ff8cabd58afb8eb04b581ef1765dc0df7c",
-    "image:node:20.18.0-bookworm-slim@sha256:28fbbb764069c698ead61d6a739a7615e8f0e07a4b8fe1473ceca70c1c3d6aaa",
+    "image:node:20.20.2-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0",
     "image:pgvector/pgvector:0.7.4-pg16@sha256:7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10",
-    "image:python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d",
+    "image:python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
     "mcp:mail-mcp",
     "svc:gemini",
     "svc:mail-mcp-tool"

@@ -72,7 +72,7 @@ class LlmConfig:
         if provider not in DEFAULT_BASE_URL:
             raise LlmUnavailable("bad LLM_PROVIDER")
         return cls(mode=mode, provider=provider,
-                   model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
+                   model=os.environ.get("LLM_MODEL", "gemini-3.5-flash"),
                    base_url=os.environ.get("LLM_BASE_URL", DEFAULT_BASE_URL[provider]),
                    api_key=os.environ.get("LLM_API_KEY", ""))
 
@@ -178,6 +178,11 @@ class Llm:
             log.warning("provider call failed: %s", type(exc).__name__)
             raise LlmUnavailable("provider error") from None
         reply = _parse(raw, cfg.model)
+        served = (reply.model or "").removeprefix("models/")
+        if served and served != cfg.model:
+            # The provider can alias a pinned ID to a newer model (DV-18): the pin then does not fix the
+            # model version, so make it visible to the operator (runbook A8) and re-run verify-live.
+            log.warning("provider served model %s for pinned %s", served[:64], cfg.model)
         usage_model = cfg.model                             # charge at the pinned model's price
         self.ledger.record(model=usage_model, user_id=user_id, session=session,
                            prompt_tokens=reply.prompt_tokens, completion_tokens=reply.completion_tokens)
