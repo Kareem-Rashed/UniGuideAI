@@ -112,3 +112,31 @@ for row in ws.iter_rows(min_row=4):
 ws.cell(2, 1).value = (str(ws.cell(2, 1).value or "") + " Milestone 2: columns G-J filled 2026-12-07 from the code and `make verify` / `make verify-live` results (docs/evidence/verification/results.md).")
 wb.save(OUT)
 print("rows filled:", filled, "->", OUT)
+
+
+# ------------------------------------------------------------------ Appendix D for M2: new components + remediation log
+wb = openpyxl.load_workbook(OUT)
+inv = wb["Supply-Chain Inventory"]
+NEW = [
+ ("SC-32", "Code dependency", "torch 2.15.0+cpu (qllm-worker only)", "PyTorch Foundation, official CPU wheel index download.pytorch.org; pinned as two exact wheel URLs", "SHA-256 per wheel in qllm_worker/requirements.lock (--require-hashes)", "BSD-3-Clause (bundled: Apache-2.0, MIT, Zlib, BSL-1.0...)", "1 Q-LLM parser (TB-4): no network, no secrets", "T-05, T-12, T-22", "pip-audit in CI per lock; bump via reviewed PR (SF-09)"),
+ ("SC-33", "CI action or build tool", "modelscan 0.8.8 (CI only)", "Protect AI, PyPI", "ci/modelscan.lock with hashes", "Apache-2.0", "CI modelscan job only", "T-05", "Admission log 2026-12-07; re-lock via reviewed PR"),
+ ("SC-34", "CI action or build tool", "aquasec/trivy:0.58.2@sha256:665030f4…", "Aqua Security, Docker Hub", "Image digest", "Apache-2.0", "CI images job; local evidence scans", "T-12, T-14, T-19", "Digest bump via reviewed PR"),
+ ("SC-35", "CI action or build tool", "actions/upload-artifact@ea165f8d… (v4.6.2), actions/download-artifact@fa0a91b8… (v4.1.8)", "GitHub", "40-char commit SHA verified with git ls-remote 2026-12-07", "MIT", "CI evidence upload", "T-14", "Dependabot/PR review; check_pins gate"),
+ ("SC-36", "External API", "Google Gemini API, model gemini-2.5-flash (OpenAI-compatible endpoint)", "Google (paid billing project), DV-12", "TLS; pinned model ID with a price entry; spend ledger", "Google Cloud / Gemini API terms (paid tier: no training on prompts)", "4.2 Model loop (flow 10), crosses TB-6", "T-08, T-16", "Provider deprecation notices; model ID change only via reviewed PR + verify-live"),
+ ("SC-37", "Base image", "python:3.12.16-slim-bookworm@sha256:44cf1793…, node:20.20.2-bookworm-slim@sha256:2cf067cf… (replace SC-22/SC-23 pins, SF-17)", "Docker Official Images", "Index digest", "PSF-2.0 / MIT + Debian packages", "backend, mail-mcp, qllm-worker / frontend", "T-14", "Trivy gate each build; digest bump via PR (DV-16)"),
+]
+for row in NEW:
+    inv.append(list(row))
+rem = wb.create_sheet("Remediation Log")
+md = (REPO / "docs" / "remediation-log.md").read_text(encoding="utf-8").splitlines()
+table = [l for l in md if l.startswith("|")]
+rows = [[c.strip() for c in l.strip("|").split("|")] for l in table if not set(l.replace("|", "").strip()) <= set("-: ")]
+for r in rows:
+    rem.append(r)
+for col in "ABCDEFGH":
+    rem.column_dimensions[col].width = 40
+for r in rem.iter_rows():
+    for c in r:
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+wb.save(OUT)
+print("inventory +", len(NEW), "rows; remediation log", len(rows) - 1, "findings")
