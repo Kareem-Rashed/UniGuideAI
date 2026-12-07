@@ -19,7 +19,7 @@ from ..contracts.syllabus import SyllabusExtraction, validate_extraction
 
 log = logging.getLogger("uniguide.ingest")
 _CODE = re.compile(r"^E_[A-Z_]{2,30}$")
-TIMEOUT_S = 120.0   # Qwen on CPU can take a while for a 20-page file
+TIMEOUT_S = 240.0   # Qwen on 4 container CPUs: ~70 s warm for a short syllabus, more for 20 pages
 
 
 @dataclass(frozen=True)
