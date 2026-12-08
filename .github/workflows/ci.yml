@@ -120,7 +120,9 @@ jobs:
           image --quiet --format cyclonedx --scanners license --output /out/${{ matrix.service }}.cdx.json
           uniguide/${{ matrix.service }}:ci
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2 (verified with git ls-remote 2026-12-07)
-        with: { name: sbom-${{ matrix.service }}, path: sbom/ }
+        with:
+          name: sbom-${{ matrix.service }}
+          path: sbom/
 
   aibom-licences:
     # AI-BOM (models, datasets, images, MCP server, model API) + licence allow-list over every SBOM (T-19).
