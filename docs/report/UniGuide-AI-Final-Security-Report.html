@@ -183,25 +183,25 @@
 <ul><li>The commit counts are commits on <code>main</code> at the time of writing.</li><li>Kareem appears under two author names, <code>Kareem-Rashed</code> and <code>Kareem Rashed</code>.</li><li>Most M2 code was written with Claude Code (§5.2) under Mikhael's identity, at the team's agreement. This includes the parts plan.md assigned to Kirollos (harness, LLM wrapper, Q-LLM inference) and to Mostafa (audit, limits, CI gates, SBOM).</li><li>Subagent work was reviewed and re-tested by the main session.</li></ul>
 <table><thead><tr><th>Member</th><th>M2 contribution (from <code>docs/progress.md</code> and git history)</th><th>Commits</th></tr></thead><tbody><tr><td>Salma El Marakby</td><td>Frontend: BFF session (HttpOnly cookie, CSRF), route/role allow-list proxy, student chat with drop Confirm, uploads, petitions; advisor queue; admin catalog two-admin approval, kill switch, audit viewer; VT-03 canary check on a production build; system card first draft; disclosure statement</td><td>14</td></tr><tr><td>Mikhael Khalil</td><td>Security module (dev SSO, JWT verify, capability/OBO/MCP tokens, replay store); spend ledger, audit writer/verifier/alerts, kill switch; Tool dispatch; harness (context, guard, loop, memory) and LLM wrapper; mail-mcp + mTLS client (with subagent); Q-LLM inference (with subagent); advisor/CMS/portal APIs; verification suite + live suite; CI gates, SBOM/AI-BOM, licence and pin gates; Trivy remediation SF-17–SF-19; traceability G–J; deviations DV-10–DV-18; this report draft</td><td>23</td></tr><tr><td>Kareem Rashed</td><td>Repo, IMPLEMENTATION.md, plan, decisions; base scaffold; contracts as code; DB schema, rule functions, RLS, audit trigger; deterministic seed + manifest; RLS tests; supply-chain re-check SF-01–SF-16; upload path, PyMuPDF extraction and hidden-text stripping; indexer, numpy embedder, retriever; compose hardening and first CI</td><td>15</td></tr><tr><td>Kirollos Mounir</td><td>Agent &amp; LLM design (M1 §2.2, §9); CI workflow fix that let the GitHub gates run for the first time; provider switch to OpenAI with spend limits (DV-19, ledger pin); first Windows run of the full stack from the README and the README fixes it produced (session-secret length, Windows steps); R1–R11 evidence map; live C-09 measurement and §3.3; report revisions for R7/T-16/T-28; review of DV-06, DV-07, DV-17, DV-18</td><td><code>[N]</code></td></tr><tr><td>Mostafa Abdelwahed</td><td><strong><span class="team">[TEAM: Mostafa to fill]</span></strong> (owner of platform/DevSecOps; review of DV-04; §4.6 advisory-drill note)</td><td>0</td></tr></tbody></table> are filled from
      docs/report/final-security-report.md; FIGURE blocks replace the Mermaid figures in order.
-     Colours and type are the portal's and the slides'. -->
+     Colours are the portal's original palette; type and layout follow the slide template. -->
 <style>
 @font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-regular.woff2") format("woff2"); font-weight: 400; }
 @font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-medium.woff2") format("woff2"); font-weight: 500; }
 @font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-semibold.woff2") format("woff2"); font-weight: 600; }
 @font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-bold.woff2") format("woff2"); font-weight: 700; }
 @font-face { font-family: "Unbounded"; src: url("../../frontend/public/fonts/unbounded-var.woff2") format("woff2"); font-weight: 200 900; }
-:root { --cyan: #00a3dc; --blue: #0a86c2; --navy: #0d1524; --ink: #101820; --orange: #bf3907; --paper: #fcfcfb; --grey: #55585e; --grey-2: #6b6e73; --line: #e3e7ec; --pale: #e5f5fc; }
+:root { --cyan: #5b5bd6; --blue: #4a4ac4; --navy: #12122a; --ink: #17181c; --orange: #ce2c31; --paper: #f7f7f8; --grey: #474a53; --grey-2: #80838d; --line: #e6e7ea; --pale: #eeeefc; }
 @page { size: A4; margin: 18mm 16mm 18mm 16mm;
-  @bottom-left { content: "UniGuide AI · Final Security Report · Milestone 2"; font: 7.5pt "Poppins", sans-serif; color: #6b6e73; }
-  @bottom-right { content: counter(page) " / " counter(pages); font: 600 7.5pt "Poppins", sans-serif; color: #0a86c2; }
+  @bottom-left { content: "UniGuide AI · Final Security Report · Milestone 2"; font: 7.5pt "Poppins", sans-serif; color: #80838d; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 600 7.5pt "Poppins", sans-serif; color: #4a4ac4; }
 }
 @page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font: 9.2pt/1.55 "Poppins", sans-serif; color: var(--ink); background: #fff; }
 a { color: var(--blue); text-decoration: none; word-break: break-word; }
-code { font: 8pt ui-monospace, "Cascadia Code", Consolas, monospace; background: #f2f5f8; padding: 0 3px; border-radius: 3px; word-break: break-word; }
-pre { background: #f2f5f8; padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; }
+code { font: 8pt ui-monospace, "Cascadia Code", Consolas, monospace; background: #f2f3f5; padding: 0 3px; border-radius: 3px; word-break: break-word; }
+pre { background: #f2f3f5; padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; }
 pre code { background: none; padding: 0; }
 strong { font-weight: 700; }
 p { margin: 0 0 7px; }
@@ -214,16 +214,16 @@ li > ul, li > ol { margin: 2px 0 2px; }
 .cover .ribbon { position: absolute; top: -10mm; right: -30mm; width: 190mm; height: 95mm; background: url("../../frontend/public/waves.svg") right top / cover no-repeat; opacity: 0.7; }
 .cover .kicker { font-size: 8pt; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--grey); position: relative; }
 .cover h1 { position: relative; font: 700 34pt/1.05 "Unbounded", sans-serif; text-transform: uppercase; margin: 46mm 0 6mm; color: var(--ink); }
-.cover h1 span { display: block; color: var(--blue); }
+.cover h1 span { display: inline-block; color: var(--cyan); }
 .cover .sub { font-size: 12pt; color: var(--grey); max-width: 140mm; }
 .cover .kpis { display: flex; gap: 12mm; margin-top: 12mm; }
 .cover .kpis b { display: block; font: 700 18pt/1 "Unbounded"; }
 .cover .kpis span { font-size: 8pt; color: var(--grey); }
 .cover .shot { position: absolute; right: -14mm; bottom: 46mm; width: 140mm; transform: rotate(-3deg); }
-.cover .team { position: absolute; left: 18mm; right: 18mm; bottom: 16mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 8pt; color: var(--grey); }
-.cover .team ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(5, auto); gap: 0 8mm; }
-.cover .team li b { display: block; color: var(--ink); font-size: 8.5pt; }
-.cover .band { position: absolute; left: 0; right: 0; bottom: 0; height: 6mm; background: var(--cyan); }
+.cover .members { position: absolute; left: 18mm; right: 18mm; bottom: 16mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 8pt; color: var(--grey); }
+.cover .members ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(5, auto); gap: 0 8mm; }
+.cover .members li b { display: block; color: var(--ink); font-size: 8.5pt; }
+.cover .band { position: absolute; left: 0; right: 0; bottom: 0; height: 6mm; background: linear-gradient(120deg, #4b4bc9, #8a3fbf); }
 
 /* front matter + contents */
 .front { break-after: page; }
@@ -239,10 +239,10 @@ h2 { font: 700 15pt/1.2 "Unbounded", sans-serif; text-transform: uppercase; colo
 h2 .num { color: var(--cyan); }
 h3 { font: 700 11pt/1.3 "Poppins"; color: var(--blue); margin: 6mm 0 2.5mm; break-after: avoid; }
 h4 { font: 700 9.5pt "Poppins"; margin: 4mm 0 2mm; break-after: avoid; }
-.owner { font: 600 7pt "Poppins"; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grey-2); border: 1px solid #c9ccd2; border-radius: 99px; padding: 1px 8px; align-self: center; }
+.owner { font: 600 7pt "Poppins"; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grey-2); border: 1px solid #d4d6db; border-radius: 99px; padding: 1px 8px; align-self: center; }
 blockquote { margin: 0 0 8px; padding: 8px 12px; background: var(--cyan); color: #fff; border-radius: 3px; }
 blockquote strong, blockquote code { color: #fff; } blockquote code { background: rgba(255,255,255,0.18); }
-.team { background: #fff3d6; color: #a15c00; font-weight: 700; font-size: 7.5pt; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+.team { background: #fff4d5; color: #ab6400; font-weight: 700; font-size: 7.5pt; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 blockquote .team { background: rgba(255,255,255,0.25); color: #fff; }
 
 /* tables */
@@ -293,7 +293,7 @@ figcaption { font-size: 7.6pt; color: var(--grey); margin-top: 2mm; }
     <div><b>182 → 0</b><span>fixable image vulnerabilities</span></div>
   </div>
   <img class="shot" src="../slides/img/01-home.jpg" alt="UniGuide portal home page">
-  <div class="team">
+  <div class="members">
     <ul>
       <li><b>Salma El Marakby</b>Product Owner</li>
       <li><b>Mikhael Khalil</b>Security Architect</li>
