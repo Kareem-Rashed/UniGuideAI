@@ -55,6 +55,12 @@ export default function Uploads() {
     <Layout session={session} title="Syllabus uploads"
       subtitle="Upload an external course syllabus to support a transfer-credit petition."
       actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
+      <ol className="pipeline" aria-label="What happens to your file">
+        <li><strong>Checked</strong><span>Size, PDF magic bytes, 20 pages</span></li>
+        <li><strong>Quarantined</strong><span>Parser with no network or secrets</span></li>
+        <li><strong>Hidden text stripped</strong><span>White-on-white, tiny, off-page</span></li>
+        <li><strong>Four fields out</strong><span>Course, credits, topics, confidence</span></li>
+      </ol>
       <label className={`dropzone${drag ? " drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)} onDrop={onDrop}>
         <IconUpload />

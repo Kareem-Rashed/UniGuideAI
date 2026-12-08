@@ -20,24 +20,40 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { n: "1", title: "Ask", text: "Type what you need in plain language: a question, a registration, a drop or a petition." },
-  { n: "2", title: "The assistant proposes", text: "It looks things up and proposes an action. It never acts on its own authority." },
-  { n: "3", title: "The system decides", text: "Deterministic checks, your confirmation or an advisor decide. Then you get a confirmation." },
+  { n: "01", title: "Ask", text: "Type what you need in plain language: a question, a registration, a drop or a petition." },
+  { n: "02", title: "The assistant proposes", text: "It looks things up and proposes a tool call. It never acts on its own authority." },
+  { n: "03", title: "The system decides", text: "A policy guard, SQL rules, your confirmation or an advisor decide. Then you get a confirmation." },
+];
+
+// The three conditions every side effect must meet (same layout as the "our rule" slide).
+const RULE = [
+  { k: "An allowed tool", v: "Allow-listed, strict arguments, no student_id" },
+  { k: "A clean turn", v: "Nothing untrusted was read in this turn" },
+  { k: "The rules in SQL", v: "Prerequisites, seats, credits, holds" },
+];
+
+// Architecture as built (report Figure 1), left to right.
+const ARCH = [
+  { id: "TB-1", name: "Browser", text: "HttpOnly cookie, nonce CSP" },
+  { id: "TB-2", name: "Next.js BFF", text: "Holds the JWT, CSRF on every POST" },
+  { id: "TB-5", name: "Agent harness", text: "Context, ≤ 5-step loop, policy guard", key: true },
+  { id: "TB-5 → 6", name: "Tool dispatch", text: "Re-verifies a 60 s single-use capability" },
+  { id: "D1–D10", name: "PostgreSQL", text: "RLS, rule functions, hash-chained audit" },
 ];
 
 const CONTROLS = [
-  "No approval tool exists: petitions are decided only by advisors",
-  "Enrollment rules re-checked in the database, in the same transaction",
-  "Uploaded files read only by a sandboxed parser with no network",
-  "Per-call, single-use capability tokens bound to you and the action",
-  "Drops need your explicit confirmation of the exact section",
-  "Hash-chained audit log of every tool call, plus a kill switch",
+  { id: "C-06", type: "Structural", text: "Enrollment rules re-checked inside the SQL function that writes, in the same transaction" },
+  { id: "C-07", type: "Structural", text: "No approval tool exists: petitions are decided only by advisors, drops only on your Confirm" },
+  { id: "C-08", type: "Isolation", text: "Uploaded syllabi read only by a quarantined local model with no network, secrets or tools" },
+  { id: "C-10", type: "Deterministic", text: "Policy guard with a taint rule: a turn that read untrusted text cannot register or drop" },
+  { id: "C-13", type: "Isolation", text: "Mail over mTLS with a per-call HMAC capability, fixed templates, a local sink only" },
+  { id: "C-05", type: "Detective", text: "Two hash-chained audit rows per tool call, plus a kill switch that fails closed" },
 ];
 
 const ROLES = [
-  { icon: <IconChat />, title: "Students", items: ["Chat with the assistant", "Register and drop sections", "Upload syllabi", "Track petitions"] },
-  { icon: <IconInbox />, title: "Advisors", items: ["Petition queue", "Structured syllabus comparison", "Approve or reject with a note"] },
-  { icon: <IconDatabase />, title: "Administrators", items: ["Catalog changes with a two-person rule", "Kill switch", "Audit log viewer"] },
+  { icon: <IconChat />, title: "Students", who: "malek · nour", items: ["Chat with the assistant", "Register and drop sections", "Upload syllabi", "Track petitions"] },
+  { icon: <IconInbox />, title: "Advisors", who: "advisor1", items: ["Petition queue", "Structured syllabus comparison", "Approve or reject with a note"] },
+  { icon: <IconDatabase />, title: "Administrators", who: "admin1 · admin2", items: ["Catalog changes with a two-person rule", "Kill switch", "Audit log viewer"] },
 ];
 
 function Preview() {
@@ -99,34 +115,42 @@ export default function Home() {
         {cta}
       </header>
 
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow"><span className="dot" />Nile Valley Technical University</span>
-          <h1>Academic advising that <span className="grad">answers in seconds</span> and never oversteps.</h1>
-          <p className="lead">
-            UniGuide is an AI advising assistant for NVTU. It answers from the official catalog, registers you into sections,
-            reads transfer syllabi and files petitions, while every decision that matters stays with rules and people.
-          </p>
-          <div className="hero-cta">
-            {cta}
-            <a className="btn" href="#how">See how it works</a>
+      <div className="hero-wrap">
+        <section className="hero">
+          <div className="hero-copy">
+            <span className="eyebrow"><span className="dot" />Nile Valley Technical University · AI advising</span>
+            <h1>Advising in seconds. <span className="hl">Never oversteps.</span></h1>
+            <p className="lead">
+              UniGuide answers from the official catalog, registers you into sections, reads transfer syllabi and files
+              petitions, while every decision that matters stays with rules and people.
+            </p>
+            <div className="hero-cta">
+              {cta}
+              <a className="btn" href="#how">See how it works</a>
+            </div>
+            <div className="hero-kpis">
+              <div><strong>7</strong><span>scoped tools</span></div>
+              <div><strong>0</strong><span>approval tools</span></div>
+              <div><strong>60/60</strong><span>canaries resisted</span></div>
+            </div>
           </div>
-          <p className="fineprint left">Course project · all data is synthetic</p>
-        </div>
-        <Preview />
-      </section>
+          <Preview />
+        </section>
+      </div>
 
-      <section className="strip">
-        <div><strong>7</strong><span>scoped tools</span></div>
-        <div><strong>0</strong><span>approval tools</span></div>
-        <div><strong>2</strong><span>admins per catalog change</span></div>
-        <div><strong>100%</strong><span>tool calls audited</span></div>
+      <section className="band" aria-label="Key numbers">
+        <div className="strip">
+          <div><strong>22/22</strong><span>deterministic control tests pass</span></div>
+          <div><strong>182 → 0</strong><span>fixable image vulnerabilities</span></div>
+          <div><strong>2</strong><span>admins for every catalog change</span></div>
+          <div><strong>100%</strong><span>tool calls audited, hash-chained</span></div>
+        </div>
       </section>
 
       <section id="features" className="lp-section">
         <div className="section-head">
-          <span className="eyebrow">Features</span>
-          <h2>Everything a semester needs, in one conversation</h2>
+          <span className="eyebrow">What it does</span>
+          <h2>Everything a semester needs, <span className="hl">in one conversation</span></h2>
         </div>
         <div className="feature-grid">
           {FEATURES.map((f) => (
@@ -142,7 +166,7 @@ export default function Home() {
       <section id="how" className="lp-section">
         <div className="section-head">
           <span className="eyebrow">How it works</span>
-          <h2>The assistant proposes. The system decides.</h2>
+          <h2>The assistant proposes. <span className="hl">The system decides.</span></h2>
         </div>
         <ol className="steps">
           {STEPS.map((s) => (
@@ -153,21 +177,59 @@ export default function Home() {
             </li>
           ))}
         </ol>
+        <div className="section-head rule-head">
+          <span className="eyebrow">Our rule</span>
+        </div>
+        <div className="rule">
+          <div className="rule-pills">
+            {RULE.map((r) => (
+              <div key={r.k} className="rule-pill"><strong>{r.k}</strong><span>{r.v}</span></div>
+            ))}
+          </div>
+          <div className="rule-arrow" aria-hidden="true">→</div>
+          <div className="rule-out">The action happens</div>
+        </div>
+        <p className="rule-note">All three must hold. If one is missing, nothing changes, and the attempt is written to the audit log.</p>
       </section>
 
       <section id="security" className="security-band">
         <div className="lp-section">
           <div className="section-head">
             <span className="eyebrow light"><IconShield size={14} />Security by design</span>
-            <h2>Built so that the AI being wrong is never fatal</h2>
+            <h2>Built so that the AI being wrong <span className="hl">is never fatal</span></h2>
             <p className="lead">
-              Language models can be manipulated. So UniGuide never lets the model be the last line of defense: every
-              action passes deterministic checks it can't talk its way around.
+              Language models can be manipulated. So the model is never the last line of defense: every action passes
+              deterministic checks it can&apos;t talk its way around.
             </p>
+          </div>
+          <div className="arch" aria-label="Architecture, left to right">
+            {ARCH.map((a) => (
+              <div key={a.name} className={`arch-node${a.key ? " key" : ""}`}>
+                <small>{a.id}</small>
+                <strong>{a.name}</strong>
+                <span>{a.text}</span>
+              </div>
+            ))}
+          </div>
+          <div className="arch-side">
+            <div className="arch-node quarantine">
+              <small>TB-4 · Quarantine</small>
+              <strong>Q-LLM worker (Qwen2.5-1.5B)</strong>
+              <span>Reads raw syllabus PDFs. No network, no secrets, no tools. Emits four schema-bound fields.</span>
+            </div>
+            <div className="arch-node">
+              <small>TB-7 · MCP</small>
+              <strong>mail-mcp</strong>
+              <span>mTLS + HMAC capability per call; recipient read from the record, fixed templates, local sink only.</span>
+            </div>
           </div>
           <ul className="control-grid">
             {CONTROLS.map((c) => (
-              <li key={c}><IconCheck /><span>{c}</span></li>
+              <li key={c.id}>
+                <span className="ctl-id">{c.id}</span>
+                <span className="ctl-type">{c.type}</span>
+                <p>{c.text}</p>
+              </li>
             ))}
           </ul>
         </div>
@@ -176,7 +238,7 @@ export default function Home() {
       <section id="roles" className="lp-section">
         <div className="section-head">
           <span className="eyebrow">For you</span>
-          <h2>One portal, three roles</h2>
+          <h2>One portal, <span className="hl">three roles</span></h2>
         </div>
         <div className="role-grid">
           {ROLES.map((r) => (
@@ -184,6 +246,7 @@ export default function Home() {
               <span className="feature-icon">{r.icon}</span>
               <h3>{r.title}</h3>
               <ul>{r.items.map((i) => <li key={i}><IconCheck />{i}</li>)}</ul>
+              <p className="who">Demo sign-in: {r.who}</p>
             </article>
           ))}
         </div>

@@ -22,8 +22,10 @@ export default function Audit() {
       subtitle="Every tool call and admin action, append-only and hash-chained."
       actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
       <div className="stats">
-        <div className="stat"><div className="stat-label">Entries</div><div className="stat-value">{all.length}</div></div>
-        <div className="stat"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => r.code !== "OK").length}</div></div>
+        <div className="stat navy"><div className="stat-label">Entries</div><div className="stat-value">{all.length}</div></div>
+        <div className="stat good"><div className="stat-label">Allowed</div><div className="stat-value">{all.filter((r) => r.code === "OK").length}</div></div>
+        <div className="stat alert"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => r.code !== "OK").length}</div></div>
+        <div className="stat"><div className="stat-label">Chain</div><div className="stat-value">SHA-256</div></div>
       </div>
       <div className="toolbar">
         <input aria-label="Filter" placeholder="Filter by actor, tool, verdict or code" value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -40,12 +42,12 @@ export default function Audit() {
               <tr key={r.id}>
                 <td className="num">{r.id}</td>
                 <td className="muted">{new Date(r.ts).toLocaleTimeString()}</td>
-                <td>{r.actor}</td>
+                <td className="nowrap">{r.actor}</td>
                 <td><code>{r.tool}</code></td>
                 <td><span className={`badge ${verdictClass(r.verdict)}`}>{r.verdict}</span></td>
                 <td><code>{r.code}</code></td>
                 <td><code className="untrusted">{r.args}</code></td>
-                <td><code className="muted">{r.hash.slice(0, 10)}</code></td>
+                <td><span className="hash">{r.hash.slice(0, 10)}</span></td>
               </tr>
             ))}
           </tbody>
