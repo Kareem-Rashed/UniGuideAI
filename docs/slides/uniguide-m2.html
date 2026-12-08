@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>UniGuide AI · Milestone 2</title>
 <!-- M2 presentation deck. Layout follows the team's slide template (kicker, display title, ribbon, takeaway bar,
-     footer); colours and type are the portal's (frontend/styles/globals.css). Build the PDF with
+     footer); colours are the portal's original palette (frontend/styles/globals.css). Build the PDF with
      scripts/build_docs.py slides. Screenshots: scripts/screenshots.mjs (mock BFF, synthetic data). -->
 <style>
 @font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-regular.woff2") format("woff2"); font-weight: 400; }
@@ -13,8 +13,8 @@
 @font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-bold.woff2") format("woff2"); font-weight: 700; }
 @font-face { font-family: "Unbounded"; src: url("../../frontend/public/fonts/unbounded-var.woff2") format("woff2"); font-weight: 200 900; }
 :root {
-  --cyan: #00a3dc; --blue: #0a86c2; --blue-deep: #0b6fa6; --navy: #0d1524; --ink: #101820; --orange: #bf3907;
-  --paper: #fcfcfb; --grey: #55585e; --grey-2: #6b6e73; --line: #e3e7ec; --pale: #e5f5fc; --pale-2: #c9ccd2;
+  --cyan: #5b5bd6; --blue: #4a4ac4; --blue-deep: #3d3db0; --navy: #12122a; --ink: #17181c; --orange: #ce2c31;
+  --paper: #f7f7f8; --grey: #474a53; --grey-2: #80838d; --line: #e6e7ea; --pale: #eeeefc; --pale-2: #d4d6db;
 }
 @page { size: 960px 540px; margin: 0; }
 * { box-sizing: border-box; }
@@ -37,14 +37,14 @@ b, strong { font-weight: 700; }
 .take { position: absolute; left: 64px; right: 64px; bottom: 62px; padding: 10px 16px; border-radius: 3px; background: var(--cyan); color: #fff; font-size: 11.5px; }
 .take b { font-weight: 700; }
 .line { position: absolute; left: 64px; right: 64px; bottom: 66px; font-size: 13px; }
-.shot { border-radius: 8px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgba(13, 21, 36, 0.45); background: #fff; }
+.shot { border-radius: 8px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgba(18, 18, 42, 0.45); background: #fff; }
 .shot img { display: block; width: 100%; }
 .shot.crop img { width: 100%; }
 .cap { font-size: 9px; color: var(--grey-2); margin-top: 6px; }
 .grid { display: grid; gap: 14px; }
 .pill { display: inline-block; padding: 3px 12px; border-radius: 99px; border: 1px solid var(--blue); color: var(--blue); font-size: 10px; }
 .chip { display: inline-block; font: 600 9px/1 "Poppins"; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 8px; border-radius: 99px; }
-.chip.ok { background: #e4f5ee; color: #13795b; } .chip.bad { background: #fdece4; color: var(--orange); } .chip.warn { background: #fff3d6; color: #a15c00; } .chip.blue { background: var(--pale); color: var(--blue); }
+.chip.ok { background: #e9f6ef; color: #18794e; } .chip.bad { background: #feeceb; color: var(--orange); } .chip.warn { background: #fff4d5; color: #ab6400; } .chip.blue { background: var(--pale); color: var(--blue); }
 .big { font: 700 44px/1 "Unbounded"; color: var(--blue); letter-spacing: -0.02em; }
 .mid { font: 700 22px/1 "Unbounded"; color: var(--ink); }
 .navy { background: var(--navy); color: #fff; border-radius: 3px; }
@@ -54,16 +54,16 @@ code { font: 10.5px ui-monospace, Consolas, monospace; }
 /* bar charts */
 .bars { display: grid; grid-template-columns: 74px 1fr 56px; gap: 7px 10px; align-items: center; font-size: 10.5px; }
 .bars .lab { font-weight: 600; }
-.track { position: relative; height: 12px; background: #eef1f4; border-radius: 2px; }
+.track { position: relative; height: 12px; background: #eeeff2; border-radius: 2px; }
 .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--cyan); }
-.fill.deep { background: var(--blue); } .fill.light { background: #8fd5ef; } .fill.or { background: var(--orange); } .fill.navy { background: var(--navy); }
+.fill.deep { background: var(--blue); } .fill.light { background: #b9b9f7; } .fill.or { background: var(--orange); } .fill.navy { background: var(--navy); }
 .val { font: 700 11px "Unbounded"; text-align: right; }
 .val.or { color: var(--orange); }
 .thresh { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px dashed var(--orange); }
 
 /* title slide */
 .title h1 { font-size: 40px; line-height: 1.05; color: var(--ink); margin-top: 70px; }
-.title h1 span { color: var(--blue); display: block; }
+.title h1 span { display: inline-block; color: var(--cyan); }
 .kpis { display: flex; gap: 34px; margin-top: 34px; }
 .kpis b { display: block; font: 700 22px/1 "Unbounded"; color: var(--ink); }
 .kpis span { font-size: 9.5px; color: var(--grey); }
@@ -97,7 +97,7 @@ td b { color: var(--ink); }
 
 /* closing */
 .close h1 { font-size: 40px; color: var(--ink); margin-top: 170px; line-height: 1.05; }
-.close h1 span { color: var(--blue); display: block; }
+.close h1 span { display: inline-block; color: var(--cyan); }
 .qbtn { position: absolute; right: 64px; bottom: 62px; background: var(--blue); color: #fff; padding: 8px 18px; border-radius: 99px; font-size: 13px; }
 </style>
 </head>
@@ -201,7 +201,7 @@ td b { color: var(--ink); }
     <div>
       <h2>Re-rated</h2>
       <div class="navy" style="padding:12px 14px; margin-bottom:10px;"><div style="font-size:9.5px; color:rgba(255,255,255,.7)">T-03 stored XSS in the petition view</div><div class="mid" style="color:#fff; margin-top:4px;">20 → <span style="color:var(--cyan)">16</span></div><div style="font-size:9px; color:rgba(255,255,255,.7); margin-top:4px;">BFF: the browser never holds a bearer token</div></div>
-      <div class="navy" style="padding:12px 14px;"><div style="font-size:9.5px; color:rgba(255,255,255,.7)">T-14 unpinned CI action or image</div><div class="mid" style="color:#fff; margin-top:4px;">12 → <span style="color:#ff9a6e">16</span></div><div style="font-size:9px; color:rgba(255,255,255,.7); margin-top:4px;">5 M1 pins did not exist upstream</div></div>
+      <div class="navy" style="padding:12px 14px;"><div style="font-size:9.5px; color:rgba(255,255,255,.7)">T-14 unpinned CI action or image</div><div class="mid" style="color:#fff; margin-top:4px;">12 → <span style="color:#ff8a8f">16</span></div><div style="font-size:9px; color:rgba(255,255,255,.7); margin-top:4px;">5 M1 pins did not exist upstream</div></div>
     </div>
   </div>
   <div class="take">19 design deviations (DV-01 to DV-19), each logged before it merged. <b>Most made controls stronger.</b></div>
