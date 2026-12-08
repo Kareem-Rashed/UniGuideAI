@@ -8,7 +8,7 @@ Writes a CycloneDX 1.6 JSON document for everything image scanners cannot see:
     db/seed/out/SHA256SUMS, generator hash and seed from manifest.json)
   - container components: every base/service image referenced by digest (Dockerfiles + compose)
   - the mail-mcp server (FastMCP version from its lock, frozen tool-definition SHA-256)
-  - services: the hosted model API (Gemini, DV-12) and the mail-mcp tool endpoint
+  - services: the hosted model API (OpenAI, DV-19) and the mail-mcp tool endpoint
 Code dependencies come from the per-image CycloneDX SBOMs that CI generates with Trivy.
 
     python scripts/aibom.py [--out docs/sbom/aibom.cdx.json]
@@ -107,12 +107,12 @@ def _mcp() -> tuple[dict, list[dict]]:
                            {"name": "uniguide:tool-definition-sha256", "value": pin},
                            {"name": "uniguide:transport", "value": "streamable HTTP over mutual TLS (DV-13)"}]}
     services = [
-        {"bom-ref": "svc:gemini", "provider": {"name": "Google"}, "name": "Gemini API (OpenAI-compatible endpoint)",
-         "version": os.environ.get("LLM_MODEL", "gemini-3.5-flash"),
-         "endpoints": ["https://generativelanguage.googleapis.com/v1beta/openai/"], "authenticated": True,
+        {"bom-ref": "svc:openai", "provider": {"name": "OpenAI"}, "name": "OpenAI API (chat completions)",
+         "version": os.environ.get("LLM_MODEL", "gpt-6-sol"),
+         "endpoints": ["https://api.openai.com/v1"], "authenticated": True,
          "x-trust-boundary": True,
          "data": [{"flow": "bi-directional", "classification": "synthetic student record fields, no raw syllabus text (invariant 4)"}],
-         "properties": [{"name": "uniguide:decision", "value": "DV-12 (paid billing tier; prompts not used for training)"}]},
+         "properties": [{"name": "uniguide:decision", "value": "DV-19 (prepaid project with a hard limit; API data not used for training; abuse logs up to 30 days)"}]},
         {"bom-ref": "svc:mail-mcp-tool", "name": "send_templated_email", "endpoints": ["https://mail-mcp:8443/mcp"],
          "authenticated": True, "x-trust-boundary": True,
          "properties": [{"name": "uniguide:tool-definition-sha256", "value": pin}]},

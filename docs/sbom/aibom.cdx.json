@@ -438,14 +438,14 @@
  ],
  "services": [
   {
-   "bom-ref": "svc:gemini",
+   "bom-ref": "svc:openai",
    "provider": {
-    "name": "Google"
+    "name": "OpenAI"
    },
-   "name": "Gemini API (OpenAI-compatible endpoint)",
-   "version": "gemini-3.5-flash",
+   "name": "OpenAI API (chat completions)",
+   "version": "gpt-6-sol",
    "endpoints": [
-    "https://generativelanguage.googleapis.com/v1beta/openai/"
+    "https://api.openai.com/v1"
    ],
    "authenticated": true,
    "x-trust-boundary": true,
@@ -458,7 +458,7 @@
    "properties": [
     {
      "name": "uniguide:decision",
-     "value": "DV-12 (paid billing tier; prompts not used for training)"
+     "value": "DV-19 (prepaid project with a hard limit; API data not used for training; abuse logs up to 30 days)"
     }
    ]
   },
@@ -491,7 +491,7 @@
     "image:pgvector/pgvector:0.7.4-pg16@sha256:7bbb2558b9b73d23c4a7795d7a016cbb531ef5fb1e231115fa1aeac5129caf10",
     "image:python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
     "mcp:mail-mcp",
-    "svc:gemini",
+    "svc:openai",
     "svc:mail-mcp-tool"
    ]
   }
