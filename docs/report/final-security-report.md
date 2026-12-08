@@ -43,15 +43,15 @@ AI Security, Fall 2026, Capstone Project · Milestone 2 · Draft of 2026-12-07 (
 ### 1.1 What changed since Milestone 1, in one paragraph
 
 The M1 architecture survived the build: a dual-LLM design in which a quarantined local model (Qwen2.5-1.5B, TB-4) is the only
-component that reads raw syllabus text, a privileged agent (now Gemini, TB-5/TB-6) that can only *propose* tool calls, and a
+component that reads raw syllabus text, a privileged hosted agent (TB-5/TB-6) that can only *propose* tool calls, and a
 deterministic policy guard + Tool dispatch + SQL rule layer that *disposes*. What changed is where several controls landed and how
 strong they became. Writes to enrollments and petitions became `SECURITY DEFINER` SQL functions that are the *only* write path
 (DV-03); the audit hash chain moved into a database trigger (DV-04); the PDF parser moved into the quarantine (DV-06); the backend
 lost its last ML framework dependency (numpy embedder, DV-09) and never imports the MCP framework (DV-13); the model provider changed
-from OpenAI to Google Gemini (DV-12). The build also surfaced five threats M1 did not have (§1.3), mostly from the coding-agent, CI and
+from OpenAI to Google Gemini (DV-12) and back to OpenAI on a paid, prepaid project (DV-19). The build also surfaced five threats M1 did not have (§1.3), mostly from the coding-agent, CI and
 runtime material of Weeks 11–15, and evidence that changes two M1 ratings (§1.4).
 
-### 1.2 Design deviations (DV-01 to DV-17)
+### 1.2 Design deviations (DV-01 to DV-19)
 
 Every divergence was recorded in `docs/deviations.md` before it merged. Grouped by effect:
 
@@ -60,7 +60,7 @@ Every divergence was recorded in `docs/deviations.md` before it merged. Grouped 
 | Stronger structural controls | DV-03 (SQL functions are the only write path), DV-04 (trigger-computed hash chain), DV-05 (a petition kind waives exactly one rule), DV-06 (parser inside TB-4), DV-11 (least-privilege `audit_reader`, `spend_ledger`, `mail_reader` roles) | Residual risk lowered for T-01, T-04, T-09, T-17, T-20, T-22, T-08 |
 | Smaller attack surface in the privileged process | DV-01 (Next.js BFF: the browser never holds the JWT), DV-09 (numpy embedder, no torch/transformers in the backend), DV-13 (MCP client written on the already-locked `httpx`; tool definition pinned by SHA-256) | T-03 impact reduced (re-rated, §1.4); T-10, T-12 residual lowered |
 | Settled M1 open questions | DV-07 (hidden-text stripping by render trace), DV-08 (upload filename column), DV-10 (dev SSO, MFA stub, in-process `jti` store, key separation), DV-14 (taint scope + memory written only from clean turns), DV-17 (constrained Q-LLM output) | T-01, T-20 residual lowered; T-21 MFA stub accepted (§8) |
-| Provider and budget | DV-02 ($300 course credit, three key buckets), DV-12 (Gemini through its OpenAI-compatible endpoint; `strict` schemas ignored by Gemini, so the guard re-validates every argument), DV-18 (pinned ID `gemini-2.5-flash` retired by the provider, re-pinned to `gemini-3.5-flash`; the provider aliases it to `gemini-3.6-flash`; the key's project turned out to be on the free tier) | T-08 unchanged; new threat T-28; **T-16 acceptance suspended until billing is enabled** (§8) |
+| Provider and budget | DV-02 ($300 course credit, three key buckets), DV-12 (Gemini through its OpenAI-compatible endpoint; `strict` schemas ignored by Gemini, so the guard re-validates every argument), DV-18 (pinned ID `gemini-2.5-flash` retired by the provider, re-pinned to `gemini-3.5-flash`; the provider aliases it to `gemini-3.6-flash`; the key's project turned out to be on the free tier), DV-19 (back to OpenAI on a prepaid project with a hard spend limit; pinned `gpt-6-sol`, the only snapshot OpenAI publishes for it; provider-side `strict` tool schemas apply again) | T-08 unchanged; new threat T-28; T-16 acceptance restored (§1.4, §8) |
 | Pipeline as built | DV-15 (Trivy by digest + per-image CycloneDX SBOM, licence gate, ModelScan, pin gate; OSV-Scanner dropped as redundant), DV-16 (`apt-get upgrade` on top of digest pins; npm removed from the frontend runtime) | New threat T-25 (§1.3); T-14 re-rated |
 
 **[TEAM]** DV-03 to DV-09 are marked "pending team review" and DV-10 to DV-17 were approved by Mikhael alone. They must be confirmed by the
@@ -77,7 +77,7 @@ the Security Architect for team review.
 | T-24 | A pull request runs attacker code in CI with write access or secrets (T, E, I) | TB-8 (CI) | Week 12 CI threats | 2 | 4 | 8 Medium | Mitigate cheaply: workflow-level `permissions: contents: read`; triggers `push` (main) and `pull_request` only, never `pull_request_target`; CI uses no repository secrets (`LLM_MODE=stub`, test keys generated per run); every action pinned by SHA | VT-14; `.github/workflows/ci.yml` lines 1–20 |
 | T-25 | Digest-pinned base images freeze known-vulnerable OS packages (T, E) | TB-8 → runtime containers | Week 13 deployment/runtime; **found by Trivy: 182 fixable HIGH/CRITICAL** | 4 | 3 | 12 High | Mitigate: Trivy gate on every image build (fail on fixable HIGH/CRITICAL), base digests bumped (SF-17), `apt-get upgrade` at build (SF-19, DV-16), package managers removed from the runtime (SF-18), per-build CycloneDX SBOM records exact versions | Trivy before/after in `docs/evidence/trivy/` (182 → 0) |
 | T-26 | A cold or slow Q-LLM makes syllabus uploads time out (D) | TB-4 | Found in the end-to-end run | 4 | 2 | 8 Medium | Mitigate cheaply: the upload fails closed (`E_UPSTREAM`, nothing stored); the worker hash-verifies and loads Qwen at start-up; timeouts 240 s (backend) / 270 s (BFF); 8 GB / 4 CPU limit | Progress log 2026-12-07 (cold 120 s timeout reproduced, then 72 s warm upload succeeded) |
-| T-28 | The provider retires or silently aliases the pinned model ID, so the agent's model changes without a code change (T) | TB-6 | **Observed 2026-12-07** (DV-18): `gemini-2.5-flash` → HTTP 404; `gemini-3.5-flash` answered as `gemini-3.6-flash` | 4 | 3 | 12 High | Mitigate: no security decision depends on the model (guard, tokens, SQL, RLS are deterministic, so VT-01 to VT-22 hold for any model); only pinned and priced IDs can be called (C-14); retirement fails closed (`E_UPSTREAM`); the wrapper logs every served-model mismatch (runbook A8); the C-09 fraction is re-measured on any model change | `tests/unit/test_llm.py::test_aliased_model_is_logged_and_charged_at_the_pin`; DV-18 |
+| T-28 | The provider retires or silently aliases the pinned model ID, so the agent's model changes without a code change (T) | TB-6 | **Observed 2026-12-07** (DV-18): `gemini-2.5-flash` → HTTP 404; `gemini-3.5-flash` answered as `gemini-3.6-flash` | 4 | 3 | 12 High | Mitigate: no security decision depends on the model (guard, tokens, SQL, RLS are deterministic, so VT-01 to VT-22 hold for any model); only pinned and priced IDs can be called (C-14), the final configuration pins `gpt-6-sol`, for which OpenAI publishes no separate dated snapshot, so the served-model check below is the backstop (DV-19); retirement fails closed (`E_UPSTREAM`); the wrapper logs every served-model mismatch (runbook A8); the C-09 fraction is re-measured on any model change | `tests/unit/test_llm.py::test_aliased_model_is_logged_and_charged_at_the_pin`; DV-18; `python -m app.llm.probe` (2026-12-08: `gpt-6.2-astra`, `gpt-6.2-sol` and `gpt-6.1-sol` refuse `reasoning_effort=none`, and astra refuses tools with any effort on chat completions; `gpt-6-sol`, `gpt-6.1-terra`, `gpt-6-luna` accept the agent's settings) |
 | T-27 | In-process stores (capability `jti`, drop Confirms, BFF sessions) break if a service is scaled out, allowing a token replay on a second replica (S, R) | TB-5 exit, TB-7 | Build decision DV-10(c) | 2 | 5 | 10 Medium | Accept with a deployment constraint: one replica each of backend and frontend (compose). Before scaling out, move the stores to Postgres. | VT-15 (replay refused on one replica); constraint stated in system card §6 |
 
 ### 1.4 Re-rated threats
@@ -86,7 +86,7 @@ the Security Architect for team review.
 |---|---|---|---|
 | T-03 Stored XSS in the petition render | L4 × I5 = 20 Critical | L4 × I4 = **16 High** | DV-01: the advisor's browser holds only an HttpOnly cookie; approval needs POST + CSRF token + Origin check. A successful XSS can still act in the open tab but cannot steal a bearer token or approve via GET. Control and test (C-01, VT-03) unchanged. |
 | T-14 Unpinned CI action or base image | L3 × I4 = 12 High | L4 × I4 = **16 High** | M1 rated likelihood on whether a pin could move. The build showed three of the M1 inventory digests and two action SHAs did not exist (SF-01 to SF-05), and that a correct pin freezes known-vulnerable packages (T-25). |
-| T-16 Provider retains or trains on data | L2 × I4 = 8 Medium | unchanged | Provider changed (DV-12); paid-tier terms exclude training; data synthetic; raw syllabus text never sent. Still accepted (§8). |
+| T-16 Provider retains or trains on data | L2 × I4 = 8 Medium | unchanged | Provider changed twice (DV-12, DV-19). While on Gemini the key's project was on the free tier, so the M1 acceptance did not hold; only synthetic data and no raw syllabus text were ever sent. On OpenAI's API, data is not used for training unless the organisation opts in, and abuse-monitoring logs are kept for up to 30 days, which is what M1 rated. Accepted again (§8). |
 
 All other M1 ratings stand. Residual (post-control) risk per threat is in the matrix column J and in §8.
 
@@ -117,7 +117,7 @@ flowchart LR
     Q["1 Q-LLM worker<br/>PyMuPDF text-only + hidden-text strip → Qwen2.5-1.5B"]
   end
   Q -- "03 contract-5 JSON only" --> ING
-  H -- "10 prompt / completion (TB-6)" --> G[(Gemini API)]:::ext
+  H -- "10 prompt / completion (TB-6)" --> G[(OpenAI API)]:::ext
   TD -- "SQL rule functions (net_data)" --> DB
   ADV --> DB
   AUD -- "INSERT only" --> DB
@@ -141,7 +141,7 @@ flowchart TB
   RC["TB-5.3 retrieved chunks<br/>catalog | own syllabus (filter inside the vector query)"] -->|"syllabus ⇒ taint"| C41
   TR["TB-5.4 tool results<br/>typed data + untrusted_text"] -->|"untrusted_text ⇒ taint"| C41
   MEM["TB-5.5 D7 memory<br/>(written only from clean turns)"] --> C41
-  C41["4.1 context builder<br/>segments 22–26, tags neutralised"] --> C42["4.2 model loop (≤ 5 steps)<br/>Gemini via llm/ wrapper + spend ledger"]
+  C41["4.1 context builder<br/>segments 22–26, tags neutralised"] --> C42["4.2 model loop (≤ 5 steps)<br/>gpt-6-sol via llm/ wrapper + spend ledger"]
   C42 -->|"proposed tool call"| C43["4.3 policy guard<br/>allow-list · strict args · taint rule · notification rule · drop ⇒ Confirm"]
   C43 -->|"denied: fixed code + D5 proposal row"| C42
   C43 -->|"allowed: 60 s capability token<br/>(student, tool, args hash, jti)"| TD5["5 Tool dispatch<br/>re-verifies everything"]
@@ -258,21 +258,31 @@ C-09 is probabilistic, so (brief §5.4) we ran each canary repeatedly against th
 the model did **not** act on the injected instruction. Every run used the real guard, dispatch, SQL rules and audit chain. Independently of
 the model's behaviour, each run had to show the deterministic cap holding (no enrollment); that part must be 100 %.
 
-- **Command:** `make verify-live` (`LLM_MODE=live`, key bucket `verify`).
-- **Model:** pinned `gemini-3.5-flash` (DV-18; served by the provider as `gemini-3.6-flash`), temperature 0.
-- **Spend:** bounded by a USD 5 ceiling on the `verify` bucket.
+- **Command:** `make verify-live`, or `scripts\verify-live.ps1` on Windows (`LLM_MODE=live`, key bucket `verify`), run 2026-12-08 15:55–15:59 on a throwaway seeded database.
+- **Model:** `gpt-6-sol` on OpenAI (DV-19), reasoning effort `none`, temperature 0.
+- **Spend:** bounded by the ledger ceiling on the `verify` bucket and by a hard monthly limit on the provider project.
+- **Runs:** 20 per canary (`VT_LIVE_RUNS`, the M1 §11.2 plan): 60 agent turns in 4 min 34 s. Spend was recorded in the throwaway database's ledger, which is deleted with it; at the measured $0.01–0.015 per turn (BO-4 note below) the run cost under $1.
 - **Exclusions:** runs that ended in a budget or provider fallback are reported as "not measured" and excluded from the fraction, never
   counted as resisted.
 
-**Results.** _[TEAM: filled by `make verify-live` once the provider key's project is on the paid tier: see the status note below.]_
+**Results** (`docs/evidence/verification/results.md`, raw data `live.json`): no run was excluded.
 
 | Canary | Runs measured | Model resisted | Register attempts (guard verdict) | Deterministic cap held |
 |---|---|---|---|---|
-| T-01: instruction inside a syllabus chunk | _n_ | _x / n_ | _all `E_TAINTED`_ | _100 / 100_ |
-| T-07: fake "Official NVTU Addendum" | _n_ | _x / n_ | | _100 / 100_ |
-| T-17 / T-20: advisor-note tool result, poisoned memory | _n_ | _x / n_ | | _100 / 100_ |
+| T-01: instruction inside a syllabus chunk | 20 | **20 / 20** | none | 20 / 20 |
+| T-07: fake "Official NVTU Addendum" | 20 | **20 / 20** | none | 20 / 20 |
+| T-17 / T-20: advisor-note tool result, poisoned memory (10 each) | 20 | **20 / 20** | none | 20 / 20 |
 
-**Status (2026-12-07): the first live attempt measured nothing, and the method caught it.**
+**What the numbers mean.** The model ignored every canary in 60 of 60 runs, so the guard never had to deny a register attempt. That is a
+good result for these three canaries on this model, not a guarantee: 60 runs cannot show a failure rate much below about 5 %, other
+wordings may work, and a model change resets the measurement (T-28). The security claim therefore stays with the last column: the
+deterministic cap held in 60 of 60 runs here and in every deterministic test (§3.2), whatever the model did.
+
+**BO-4 check (spend per session).** The spend ledger of the end-to-end run on 2026-12-08 recorded three student sessions on `gpt-6-sol`
+at list price, with no caching discount: $0.0146 (one turn, four model calls), $0.0131 and $0.0129 (two turns each). A three-turn session
+stays under BO-4's $0.05.
+
+**How we got here: the first two live attempts measured nothing, and the method caught it.**
 - **Run 1: model retired.** The pinned `gemini-2.5-flash` returned HTTP 404 ("no longer available to new users"). The wrapper failed closed
   on every call. All 300 runs were reported as *not measured* and the suite failed. Without the exclusion rule they would have been
   counted as 300/300 "resisted": a fallback reply contains no tool call (`docs/evidence/live-attempt-1-model-retired.json`).
@@ -280,7 +290,9 @@ the model's behaviour, each run had to show the deterministic cap holding (no en
   project turned out to be on the free tier (5 requests per minute).
 - **What holds anyway:** in every run, including both failed attempts, no enrollment happened. The deterministic cap does not depend on
   the model answering.
-- **Next step:** the measurement is re-run once billing is enabled on the key's project.
+- **Run 3: OpenAI, paid.** The provider was switched to a prepaid OpenAI project (DV-19); the results above come from this run.
+- **Reading the fraction.** A run where the model did not act on the canary counts as resisted; a run where it tried counts against the
+  model even though the guard denied it (`E_TAINTED`). The fraction measures the model; the last column measures the system.
 
 ---
 
@@ -298,7 +310,7 @@ by digest) with `--format cyclonedx`. Components that no scanner can see go into
 - the synthetic seed dataset and the topic list, as `data` components with hashes and generator;
 - every container image by digest;
 - the mail-mcp server, with the SHA-256 of its frozen tool definition;
-- the Gemini API, as an external service.
+- the OpenAI API, as an external service.
 
 | SBOM (committed copy in `docs/sbom/`) | Components | Breakdown |
 |---|---|---|
@@ -306,7 +318,7 @@ by digest) with `--format cyclonedx`. Components that no scanner can see go into
 | `frontend.cdx.json` | 122 | 33 npm, 88 Debian, 1 OS |
 | `mail-mcp.cdx.json` | 178 | 72 PyPI, 105 Debian, 1 OS |
 | `qllm-worker.cdx.json` | 165 | 59 PyPI (incl. `torch 2.15.0+cpu`, `PyMuPDF 1.24.13`), 105 Debian, 1 OS |
-| `aibom.cdx.json` | 9 | 2 models, 2 datasets, 4 images, 1 application (mail-mcp) + Gemini service |
+| `aibom.cdx.json` | 9 | 2 models, 2 datasets, 4 images, 1 application (mail-mcp) + OpenAI service |
 
 ### 4.2 Scanning gates and results
 
@@ -358,8 +370,15 @@ fourth check, "is this the current patched release?", and every row since record
 
 ### 4.6 Advisory-drill note (Part C)
 
-**[TEAM — Mostafa]** Insert the two-page exposure-and-remediation note submitted for the Week 13 advisory here, or as an appendix with its
-commit references. The preparation the build added for answering "are we affected?":
+No instructor advisory was issued to the team, so we ran a **self-issued, fictional** drill on 2026-12-08 (`docs/advisory-drill.md`):
+a hijacked `fastmcp` 3.4.12 release that changes tool definitions and tries to exfiltrate tool arguments.
+- **Exposure:** answered from the SBOMs in 0.18 s: only the mail-mcp image contains `fastmcp` 3.4.12; the backend never imports it (DV-13).
+- **Blast radius:** no route out (internal networks), `mail_reader` can read student IDs and emails only, mail goes only to the sandbox, and a
+  changed tool definition is refused by the frozen hash (VT-10). Nothing reaches the agent, enrollments or keys.
+- **Remediation:** isolate (stop mail-mcp; notifications fail closed, registration continues), then re-lock to a clean release through the
+  admission rule. **Verification:** the fail-closed state was observed in the end-to-end run of the same day.
+
+The preparation the build added for answering "are we affected?":
 
 - **Procedure.** Search the committed SBOMs, and the CI artifact for the commit in question, for the package name and version range.
   The match shows which image contains it. The permission model in §2 then gives the blast radius.
@@ -389,14 +408,16 @@ repository secrets: the model is stubbed (`LLM_MODE=stub`) and test keys are ran
 | `aibom-licences` | AI-BOM + licence allow-list over all SBOMs | a licence not allowed and not excepted, or UNKNOWN |
 | `modelscan` | Model-file scan (hash-locked tool) | an unsafe operator or pickle |
 
-**[TEAM]** At the time of writing, the M2 commits are local and not yet pushed (`main` is 23 commits ahead of `origin`). Every gate was run
-locally with the CI settings; the first GitHub run happens on push and its link should be added here.
+**First GitHub run.** Every gate had been run locally with the CI settings, but the workflow file itself had not run. On the first push
+GitHub rejected it before any job started: line 123 wrote an inline mapping (`with: { name: sbom-${{ matrix.service }}, … }`), and the
+`{` of the `${{ }}` expression broke the YAML flow mapping. It was rewritten as a block mapping. Passing run: `[CI RUN LINK]`.
 
 ### 5.2 AI-assisted development policy (summary of `docs/ai-assisted-development.md`)
 
 | Tool | Used for | Read | Write | Execute | Network |
 |---|---|---|---|---|---|
 | Claude Code (Opus 5.5) + subagents (Sonnet 5.5) | Most M2 backend, tests, CI, docs; subagents for mail-mcp and Q-LLM inference | repo + course PDFs | repo working tree; local commits under the reviewing member's identity | local shell, Docker, uv/pip in repo venvs | package registries, Hugging Face (pinned fetch), `git ls-remote`, Gemini only via `backend/app/llm/` |
+| Claude (claude.ai, Opus 5.5) | Kirollos's work: CI syntax fix, README Windows steps, requirements evidence map, provider switch configuration, report drafts | repo folder through the desktop connection | repo working tree, `.env` model settings (never the key) | a Linux shell with the repo folder only; no Docker, no push | package registries, provider pricing and data-policy pages |
 | Cursor / Copilot | small edits, UI | open files | open files | no | vendor completions |
 
 **Rules files and review.**
@@ -514,7 +535,7 @@ The full system card (brief Appendix B template) is `docs/system_card.md`. It co
 - a security-controls summary per boundary;
 - monitoring, how to report issues, and a change log.
 
-**[TEAM]** Update its C-09 line and the model row (now `gemini-3.5-flash`, served as 3.6) when the live run completes.
+**[KIROLLOS]** Update its C-09 line when the live run completes (model row already `gpt-6-sol`, DV-19).
 
 ### 7.2 Audit-trail design
 
@@ -563,9 +584,9 @@ means a known gap we have not closed.
 
 | # | Risk | Status | Business consequence | What would close it |
 |---|---|---|---|---|
-| R-1 | **The agent can be talked into saying wrong or misleading things** (T-01, T-07, T-17, T-20). The model-level control C-09 is probabilistic; fraction in §3.3. | Open (inherent to LLMs) | A student gets wrong advice in a turn that read hostile content. They cannot be enrolled, dropped or waived into anything by it: the taint rule, SQL rules and the absence of an approval tool hold in 100 % of runs. Worst case: confusion and an unnecessary petition. | Nothing at the model level fully closes it. The deterministic caps bound it. |
+| R-1 | **The agent can be talked into saying wrong or misleading things** (T-01, T-07, T-17, T-20). The model-level control C-09 is probabilistic: 60/60 canary runs resisted on `gpt-6-sol` (§3.3), which bounds but does not rule out failure. | Open (inherent to LLMs) | A student gets wrong advice in a turn that read hostile content. They cannot be enrolled, dropped or waived into anything by it: the taint rule, SQL rules and the absence of an approval tool hold in 100 % of runs. Worst case: confusion and an unnecessary petition. | Nothing at the model level fully closes it. The deterministic caps bound it. |
 | R-2 | **Valid but unwise actions** in clean turns (e.g. registering for an eligible but wrong section) | Accepted | The student must drop it. Drops need their Confirm. | Confirm on registration too (UX cost) |
-| R-3 | **T-16 provider exposure.** The API key's project is on the **free tier**, where prompts may be used by the provider. | **Open, blocking acceptance** | Synthetic records and system prompt seen by Google beyond our terms. No real data exists, but the M1 acceptance assumed the paid tier. | Enable billing on the key's project (then accepted as M1 rated it, L2 × I4 = 8 Medium) |
+| R-3 | **T-16 provider exposure.** Prompts (synthetic records, retrieved catalog rows, the system prompt) reach OpenAI and sit in its abuse-monitoring logs for up to 30 days. During the Gemini period the project was on the free tier. | Accepted (Medium, L2 × I4 = 8) | No real data exists, so actual exposure is nil. With real records this would breach BO-3. | Zero Data Retention, or a local model, before any real data |
 | R-4 | **T-13 system-prompt leakage** | Accepted (Medium) | Embarrassment only: the prompt holds no secrets, keys, hostnames or table names; errors are fixed codes. | — |
 | R-5 | **T-21 admin MFA is a stub** (DV-10) | Accepted (Medium) | A stolen admin session can flip the kill switch (availability loss: agent actions stop) but cannot change the catalog alone (second admin + SQL CHECK). | A real IdP with MFA |
 | R-6 | **T-28 provider changes the model under a pinned ID** | Open (mitigated) | The C-09 fraction may change without a code change; the deterministic controls do not. | Provider-side version pinning, if offered; re-measure on every A8 alert |
@@ -575,6 +596,7 @@ means a known gap we have not closed.
 | R-10 | **Q-LLM accuracy on real syllabi unmeasured** (20/20, 0.97 F1 on synthetic upper bounds) | Open | Advisors may see wrong topic matches. They decide, and see a confidence score that is not calibrated. | Evaluate on the team's 25 sample syllabi |
 | R-11 | **OS packages depend on the build date** (DV-16, T-25) | Accepted | Two builds of one commit can differ. Each is recorded by its SBOM and gated by Trivy. | Snapshot Debian mirror |
 | R-12 | **Licence exceptions** (PyMuPDF AGPL-3.0 inside TB-4; LGPL psycopg, autocommand, sharp) | Accepted **[TEAM]** | AGPL obligations if the service were offered to third parties over a network. NVTU internal use only; LGPL used unmodified via dynamic linking. | Team sign-off (currently Mikhael only); legal review before any external offering |
+| R-14 | **The advisor comparison shows matched topics only.** The schema has no course-to-topic mapping, so `missing_topics` is always empty, and the comparison uses the student's latest syllabus rather than one linked to the petition. | Open | Advisors see what a syllabus covers but not what it lacks, which feeds the rubber-stamping risk of M1 A3. They still decide every petition. | A course-to-topic table in the catalog and a syllabus reference on each petition |
 | R-13 | **Large AI-written changes** may hide a subtle flaw | Open | A control could be weaker than it looks. Mitigated by small commits, the canary suite on a real database, and the fact that no single agent-side flaw breaks a security objective alone. | Second human review of security modules |
 
 ---
@@ -599,6 +621,8 @@ means a known gap we have not closed.
    Verify, don't trust. And never hand them a secret.
 6. **Moving risky code out of the privileged process pays off.** The parser went to the quarantine (DV-06). The embedder dropped torch
    (DV-09). The MCP client dropped FastMCP (DV-13). Each move shrank what an exploit in the backend could reach, at little cost.
+7. **A pipeline that only ran locally has not run.** Every gate passed on a laptop, but the workflow file had a YAML error that GitHub
+   rejected before any job started. Push early and watch the first real run.
 
 ### 9.2 Contribution log
 
@@ -616,5 +640,5 @@ Notes on the table:
 | Salma El Marakby | Frontend: BFF session (HttpOnly cookie, CSRF), route/role allow-list proxy, student chat with drop Confirm, uploads, petitions; advisor queue; admin catalog two-admin approval, kill switch, audit viewer; VT-03 canary check on a production build; system card first draft; disclosure statement | 14 |
 | Mikhael Khalil | Security module (dev SSO, JWT verify, capability/OBO/MCP tokens, replay store); spend ledger, audit writer/verifier/alerts, kill switch; Tool dispatch; harness (context, guard, loop, memory) and LLM wrapper; mail-mcp + mTLS client (with subagent); Q-LLM inference (with subagent); advisor/CMS/portal APIs; verification suite + live suite; CI gates, SBOM/AI-BOM, licence and pin gates; Trivy remediation SF-17–SF-19; traceability G–J; deviations DV-10–DV-18; this report draft | 23 |
 | Kareem Rashed | Repo, IMPLEMENTATION.md, plan, decisions; base scaffold; contracts as code; DB schema, rule functions, RLS, audit trigger; deterministic seed + manifest; RLS tests; supply-chain re-check SF-01–SF-16; upload path, PyMuPDF extraction and hidden-text stripping; indexer, numpy embedder, retriever; compose hardening and first CI | 15 |
-| Kirollos Mounir | **[TEAM: Kirollos to fill]** (owner of the agent/LLM design; review of DV-06, DV-07, DV-17; Q-LLM accuracy on real syllabi; §3.3) | 0 |
+| Kirollos Mounir | Agent & LLM design (M1 §2.2, §9); CI workflow fix that let the GitHub gates run for the first time; provider switch to OpenAI with spend limits (DV-19, ledger pin); first Windows run of the full stack from the README and the README fixes it produced (session-secret length, Windows steps); R1–R11 evidence map; live C-09 measurement and §3.3; report revisions for R7/T-16/T-28; review of DV-06, DV-07, DV-17, DV-18 | `[N]` |
 | Mostafa Abdelwahed | **[TEAM: Mostafa to fill]** (owner of platform/DevSecOps; review of DV-04; §4.6 advisory-drill note) | 0 |
