@@ -210,7 +210,7 @@ def build_report() -> None:
     body_md = md.split("## Contents", 1)
     front_md = body_md[0]
     rest = body_md[1].split("\n## 1.", 1)[1] if len(body_md) > 1 else md
-    front, _ = md_to_html(front_md.split("\n", 3)[3] if front_md.count("\n") > 3 else "", {})
+    front, _ = md_to_html(front_md.split("\n", 1)[1], {})  # everything under the title line
     body, toc = md_to_html("## 1." + rest, figures)
     toc_html = "".join(
         f'<li class="l{lvl}"><a href="#{a}">{inline(t)}</a></li>' for lvl, a, t in toc
