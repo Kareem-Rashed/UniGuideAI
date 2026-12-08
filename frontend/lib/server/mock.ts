@@ -9,7 +9,7 @@ import type {
 import type { BackendReply, LoginResult } from "./backend";
 
 const USERS: Record<string, Omit<LoginResult, "jwt">> = {
-  malek: { role: "student", user: "Malek (2026001)" },
+  malek: { role: "student", user: "Malek (2026014)" },
   nour: { role: "student", user: "Nour (2026002)" },
   advisor1: { role: "advisor", user: "Advisor 1" },
   admin1: { role: "admin", user: "Admin 1" },
@@ -38,10 +38,10 @@ function initState() {
     confirms: new Map<string, { user: string; section: string }>(),
     uploads: {} as Record<string, UploadItem[]>,
     petitions: [
-      { petition_id: 1, owner: "malek", student: "2026001", course_code: "CSCE-4502", kind: "closed_section",
+      { petition_id: 1, owner: "malek", student: "2026014", course_code: "CSCE-4502", kind: "closed_section",
         status: "open", justification: "I need this section to graduate on time.", created_at: "2026-12-01T09:00:00Z",
         comparison: null, advisor_note: null },
-      { petition_id: 2, owner: "malek", student: "2026001", course_code: "CSCE-3401", kind: "prereq_waiver",
+      { petition_id: 2, owner: "malek", student: "2026014", course_code: "CSCE-3401", kind: "prereq_waiver",
         status: "open", justification: "I took an equivalent course elsewhere (syllabus uploaded).",
         created_at: "2026-12-02T11:30:00Z", advisor_note: null,
         comparison: { external_course_code: "SEC 201", credit_hours: 3, matched_topics: ["T004", "T011", "T017"],
