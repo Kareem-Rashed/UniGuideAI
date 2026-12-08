@@ -23,6 +23,8 @@ const NAV: Record<SessionInfo["role"], { href: string; label: string; icon: Reac
   ],
 };
 
+const AREA: Record<SessionInfo["role"], string> = { student: "Student", advisor: "Advisor", admin: "Administration" };
+
 function initials(name: string) {
   return name.replace(/\(.*\)/, "").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 }
@@ -30,14 +32,17 @@ function initials(name: string) {
 interface Props {
   session: SessionInfo | null;
   title: string;
+  /** Small uppercase label above the title (the slide "kicker"). Defaults to the role's area. */
+  kicker?: string;
   subtitle?: string;
   actions?: ReactNode;
   variant?: "default" | "chat";
   children: ReactNode;
 }
 
-export default function Layout({ session, title, subtitle, actions, variant = "default", children }: Props) {
+export default function Layout({ session, title, kicker, subtitle, actions, variant = "default", children }: Props) {
   const router = useRouter();
+  const area = session ? AREA[session.role] : "";
   async function logout() {
     if (session) await api("DELETE", "session", session.csrf);
     void router.replace("/login");
@@ -54,7 +59,7 @@ export default function Layout({ session, title, subtitle, actions, variant = "d
         </Link>
         {session && (
           <nav className="nav" aria-label="Main">
-            <div className="nav-label">{session.role === "student" ? "Student" : session.role === "advisor" ? "Advisor" : "Administration"}</div>
+            <div className="nav-label">{area}</div>
             {NAV[session.role].map((n) => (
               <Link key={n.href} href={n.href} className={`nav-item${router.pathname === n.href ? " active" : ""}`}>
                 {n.icon}
@@ -83,6 +88,7 @@ export default function Layout({ session, title, subtitle, actions, variant = "d
       <div className={`main ${variant}`}>
         <header className="pagehead">
           <div>
+            <span className="kicker">{kicker ?? (area ? `${area} · UniGuide` : "UniGuide")}</span>
             <h1>{title}</h1>
             {subtitle && <p className="subtitle">{subtitle}</p>}
           </div>
