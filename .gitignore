@@ -34,3 +34,6 @@ next-env.d.ts
 # Dev mTLS material (scripts/dev_certs.sh)
 certs/
 .venv-mail/
+
+# headless browser profile used by scripts/build_docs.py
+.pdf-profile/
