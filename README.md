@@ -24,9 +24,13 @@ make index     # embed the catalog + stored syllabi into D3 (inside the backend 
 - The backend and the worker are not published to the host. Only the Next.js BFF reaches the backend.
 - Seed data is generated deterministically (`make seed`, `SEED=2026`) and verified against its SHA-256 manifest when the database
   first starts (`db/migrations/005_seed.sh`). All data is synthetic.
-- The agent model: put the Gemini key in `.env` as `LLM_API_KEY=`, set `LLM_MODE=live` and a spend ceiling
-  (`LLM_SPEND_CEILING_USD=5`), then `docker compose up -d backend`. Without a key the agent runs in `stub` mode (fixed reply),
-  and every other path (uploads, advisor, admin, mail) still works.
+- The agent model: put the provider key in `.env` as `LLM_API_KEY=`, set `LLM_PROVIDER` (`openai` or `gemini`) and
+  `LLM_MODEL` to a model listed in `backend/app/limits/ledger.py` (any other model is refused), set `LLM_MODE=live` and a spend
+  ceiling (`LLM_SPEND_CEILING_USD=5`), then `docker compose up -d backend`. Without a key the agent runs in `stub` mode (fixed
+  reply), and every other path (uploads, advisor, admin, mail) still works.
+- `SESSION_SECRET`, `CAPABILITY_SIGNING_KEY` and `MCP_HMAC_KEY` must be at least 32 characters; the sign-in page fails with
+  "Something went wrong" otherwise. `make env` generates 48-character values. Database passwords are fixed when the database
+  volume is first created: if you change them later, reset the local database with `docker compose down -v` and start again.
 - The first syllabus upload after start waits for the Q-LLM to finish loading (about a minute on CPU).
 
 ## Tests and evidence (one command each)
@@ -41,6 +45,16 @@ make verify-live            # model-level C-09 runs against the real provider (n
 ```
 
 On Windows without `make`, run the commands from the Makefile in Git Bash (use `.venv/Scripts/python.exe` for `.venv/bin/python`).
+The stack itself runs from PowerShell with Docker Desktop (WSL 2 backend; give WSL at least 12 GB in `%UserProfile%\.wslconfig`
+on a 16 GB machine):
+
+```powershell
+bash scripts/dev_certs.sh                            # make certs
+python scripts/model_lock.py fetch                   # make models (~3.2 GB, one time; an interrupted file restarts)
+docker compose up -d --build                         # make up
+docker compose exec backend python -m app.indexer    # make index
+docker compose ps
+```
 UI without the backend: `cd frontend && npm ci && npm run build && BACKEND_MODE=mock SESSION_SECRET=<32+ chars> npm start`.
 Mock mode does not implement the controls.
 
