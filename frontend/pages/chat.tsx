@@ -99,7 +99,8 @@ export default function Chat() {
         {msgs.length === 0 && (
           <div className="welcome">
             <LogoMark size={44} />
-            <h2>Hi {first}, how can I help?</h2>
+            <span className="kicker">Your advising assistant</span>
+            <h2>Hi {first}, <span className="hl">how can I help?</span></h2>
             <p className="muted">Ask about courses, your record, registration or petitions.</p>
             <div className="suggestions">
               {SUGGESTIONS.map((s) => (
@@ -131,6 +132,7 @@ export default function Chat() {
         )}
         {pending && (
           <div className="confirm-card" role="dialog" aria-label="Confirm drop">
+            <span className="kicker">Your confirmation is required</span>
             <p>Drop <strong>{pending.section_id}</strong>? You'll lose your seat in this section.</p>
             <div className="btn-row">
               <button type="button" className="danger" onClick={() => decide("confirm")} disabled={busy}>Confirm drop</button>

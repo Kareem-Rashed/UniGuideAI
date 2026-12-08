@@ -18,9 +18,9 @@ export default function Petitions() {
       subtitle="File a petition by asking the assistant. An advisor reviews every one."
       actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
       <div className="stats">
-        <div className="stat"><div className="stat-label">Open</div><div className="stat-value">{count("open")}</div></div>
-        <div className="stat"><div className="stat-label">Approved</div><div className="stat-value">{count("approved")}</div></div>
-        <div className="stat"><div className="stat-label">Rejected</div><div className="stat-value">{count("rejected")}</div></div>
+        <div className="stat navy"><div className="stat-label">Open</div><div className="stat-value">{count("open")}</div></div>
+        <div className="stat good"><div className="stat-label">Approved</div><div className="stat-value">{count("approved")}</div></div>
+        <div className="stat alert"><div className="stat-label">Rejected</div><div className="stat-value">{count("rejected")}</div></div>
       </div>
       {result && !result.ok && <div className="notice bad">{errorText(result.code)}</div>}
       <div className="table-wrap">

@@ -7,6 +7,15 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { errorText, type SessionInfo } from "@/lib/api-types";
 import { api, homeFor } from "@/lib/client";
 
+// Development sign-in accounts (README). Synthetic users only.
+const DEMO = [
+  { u: "malek", who: "student" },
+  { u: "nour", who: "student" },
+  { u: "advisor1", who: "advisor" },
+  { u: "admin1", who: "admin" },
+  { u: "admin2", who: "admin" },
+];
+
 const POINTS = [
   "Answers come from the official NVTU catalog and your own record only.",
   "Registration rules are enforced by the university system, not by the AI.",
@@ -40,7 +49,8 @@ export default function Login() {
           </div>
         </div>
         <div>
-          <h1>Plan your semester with an advisor that never sleeps.</h1>
+          <span className="kicker on-dark">AI advising · Fall 2026</span>
+          <h1>Plan your semester with <span className="hl">an advisor that never sleeps.</span></h1>
           <p>Ask about courses, check prerequisites, register for sections and file petitions, all in one conversation.</p>
           <ul className="auth-points">
             {POINTS.map((p) => (
@@ -53,6 +63,7 @@ export default function Login() {
       <section className="auth-form">
         <ThemeToggle className="corner" />
         <div className="auth-box">
+          <span className="kicker">Welcome back</span>
           <h2>Sign in</h2>
           <p className="muted">Use your university account (development sign-in).</p>
           <form onSubmit={submit}>
@@ -64,6 +75,18 @@ export default function Login() {
             <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Continue"}</button>
             {error && <p className="error" role="alert">{error}</p>}
           </form>
+          <div className="demo-users">
+            <span className="caption">Demo accounts · synthetic</span>
+            <ul>
+              {DEMO.map((d) => (
+                <li key={d.u}>
+                  <button type="button" onClick={() => setUsername(d.u)} title={`Fill in ${d.u} (${d.who})`}>
+                    {d.u} <small>{d.who}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
           <p className="auth-home"><Link href="/">← Back to home</Link></p>
         </div>
       </section>

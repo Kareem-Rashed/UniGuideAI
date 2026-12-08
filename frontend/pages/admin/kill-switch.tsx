@@ -31,10 +31,11 @@ export default function KillSwitch() {
       {result && !result.ok && <div className="notice bad">{errorText(result.code)}</div>}
       {state && (
         <>
-          <div className="card switch-card">
+          <div className={`card switch-card ${state.on ? "stopped" : "running"}`}>
             <div className="switch-state">
               <span className={`switch-orb ${state.on ? "stopped" : "running"}`}><IconPower /></span>
               <div>
+                <span className="kicker on-dark">Agent status</span>
                 <div className="switch-title">{state.on ? "Agent actions are stopped" : "Agent actions are running"}</div>
                 <p className="muted">
                   {state.updated_at ? `Last changed by ${state.updated_by} · ${new Date(state.updated_at).toLocaleString()}` : "Never changed"}

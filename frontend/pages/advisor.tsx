@@ -94,10 +94,11 @@ export default function Advisor() {
       subtitle="Only advisors can approve or reject. The assistant can file petitions but never decide them."
       actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
       <div className="stats">
-        <div className="stat"><div className="stat-label">Waiting</div><div className="stat-value">{all.filter((p) => p.status === "open").length}</div></div>
-        <div className="stat"><div className="stat-label">Approved</div><div className="stat-value">{all.filter((p) => p.status === "approved").length}</div></div>
-        <div className="stat"><div className="stat-label">Rejected</div><div className="stat-value">{all.filter((p) => p.status === "rejected").length}</div></div>
+        <div className="stat navy"><div className="stat-label">Waiting</div><div className="stat-value">{all.filter((p) => p.status === "open").length}</div></div>
+        <div className="stat good"><div className="stat-label">Approved</div><div className="stat-value">{all.filter((p) => p.status === "approved").length}</div></div>
+        <div className="stat alert"><div className="stat-label">Rejected</div><div className="stat-value">{all.filter((p) => p.status === "rejected").length}</div></div>
       </div>
+      <div className="notice brand"><IconShield size={16} />Petitions are decided here only. The assistant has no approval tool, by design (C-07).</div>
       <div className="toolbar">
         <label className="inline">
           <input type="checkbox" checked={showDecided} onChange={(e) => setShowDecided(e.target.checked)} />Show decided petitions
