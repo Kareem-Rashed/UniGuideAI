@@ -410,7 +410,11 @@ repository secrets: the model is stubbed (`LLM_MODE=stub`) and test keys are ran
 
 **First GitHub run.** Every gate had been run locally with the CI settings, but the workflow file itself had not run. On the first push
 GitHub rejected it before any job started: line 123 wrote an inline mapping (`with: { name: sbom-${{ matrix.service }}, … }`), and the
-`{` of the `${{ }}` expression broke the YAML flow mapping. It was rewritten as a block mapping. Passing run: `[CI RUN LINK]`.
+`{` of the `${{ }}` expression broke the YAML flow mapping. It was rewritten as a block mapping. The next run (pull request #2) failed
+two gates for configuration reasons, not findings: ModelScan exits 3 when every file is safetensors (nothing it can scan), and
+gitleaks needs `pull-requests: read` on pull-request events. The step now accepts exit 0 or 3 only, and the `secrets` job gets that
+one read permission. All 19 jobs then passed: https://github.com/Kareem-Rashed/UniGuideAI/actions/runs/48083341343 (pull request),
+and the merge to `main` ran again: https://github.com/Kareem-Rashed/UniGuideAI/actions/runs/48084239017.
 
 ### 5.2 AI-assisted development policy (summary of `docs/ai-assisted-development.md`)
 
@@ -535,7 +539,7 @@ The full system card (brief Appendix B template) is `docs/system_card.md`. It co
 - a security-controls summary per boundary;
 - monitoring, how to report issues, and a change log.
 
-**[KIROLLOS]** Update its C-09 line when the live run completes (model row already `gpt-6-sol`, DV-19).
+The card's model row (`gpt-6-sol`, DV-19) and its C-09 line (60/60, §3.3) reflect the final build.
 
 ### 7.2 Audit-trail design
 
