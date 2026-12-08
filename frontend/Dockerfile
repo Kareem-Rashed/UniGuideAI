@@ -21,6 +21,8 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 WORKDIR /srv
 COPY --from=build --chown=10001:10001 /src/.next/standalone ./
 COPY --from=build --chown=10001:10001 /src/.next/static ./.next/static
+# Self-hosted fonts and the wave artwork (CSP: font-src / img-src 'self'); standalone output does not include public/.
+COPY --from=build --chown=10001:10001 /src/public ./public
 USER 10001:10001
 EXPOSE 3000
 CMD ["node", "server.js"]
