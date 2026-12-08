@@ -45,9 +45,10 @@ services:
       UNIGUIDE_ENV: ${UNIGUIDE_ENV:-dev}
       LLM_MODE: ${LLM_MODE:-stub}
       LLM_SPEND_CEILING_USD: ${LLM_SPEND_CEILING_USD:-0}
-      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
-      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_MODEL: ${LLM_MODEL:-gpt-6-sol}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-none}
       DB_HOST: postgres
       DB_NAME: uniguide
       DB_PASSWORD_DISPATCH_RW: ${DB_PASSWORD_DISPATCH_RW:?set in .env}
@@ -91,10 +92,11 @@ services:
       QLLM_MODE: ${QLLM_MODE:-model}   # model = Qwen2.5-1.5B on CPU (~27 s per syllabus); stub only for UI work
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
+      QLLM_THREADS: ${QLLM_CPUS:-4}    # torch threads = the CPU limit below (more threads than the quota get throttled)
     volumes:
       - ./models/cache:/models:ro
     mem_limit: 8g                  # float32 Qwen2.5-1.5B on CPU needs ~7 GB (QLLM_DTYPE=bfloat16 halves it, ~3x slower)
-    cpus: 4
+    cpus: ${QLLM_CPUS:-4}
 
   mail-mcp:
     <<: *hardened

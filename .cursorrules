@@ -20,7 +20,7 @@ Read IMPLEMENTATION.md before writing code. Its section 2 invariants are never r
 5. No tool that takes student_id, a recipient address or raw SQL. No approval tool for the agent.
 6. No SQL built by string concatenation. Bound parameters only.
 7. Model output is never rendered raw (sanitizer module only).
-8. All model-provider calls (Gemini, DV-12) go through backend/app/llm/ (live/replay/stub). Tests must run in replay/stub.
+8. All model-provider calls (OpenAI, DV-19; Gemini, DV-12) go through backend/app/llm/ (live/replay/stub). Tests must run in replay/stub.
 9. Never send raw syllabus text, uploads or extra student data to the model provider.
 10. Do not run shell commands that reach systems other than our own, publish packages, or push to
     registries.

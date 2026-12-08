@@ -88,6 +88,31 @@ def _estimate_tokens(messages: list[dict], tools: list[dict]) -> int:
     return len(json.dumps(messages)) // 3 + len(json.dumps(tools)) // 3 + 50
 
 
+REASONING_EFFORTS = ("none", "low", "medium", "high", "default")   # default: send no reasoning_effort
+
+
+def _sampling_args(provider: str) -> dict[str, Any]:
+    """Output cap and sampling settings per provider (DV-19).
+
+    OpenAI's newer models take the cap as max_completion_tokens (which also counts reasoning tokens, so
+    the ledger's worst case still holds) and accept temperature only with reasoning_effort "none"; any
+    other effort runs at the model's default sampling. Gemini's endpoint takes max_tokens and temperature.
+    """
+    if provider != "openai":
+        return {"max_tokens": MAX_TOKENS, "temperature": TEMPERATURE}
+    effort = os.environ.get("LLM_REASONING_EFFORT", "none")
+    if effort not in REASONING_EFFORTS:
+        raise LlmUnavailable("bad LLM_REASONING_EFFORT")
+    # The pinned openai SDK (1.54.3, hash-locked) predates the reasoning_effort keyword, so it goes in the
+    # request body as extra_body; upgrading the SDK would need the admission rule and a re-lock.
+    args: dict[str, Any] = {"max_completion_tokens": MAX_TOKENS}
+    if effort != "default":
+        args["extra_body"] = {"reasoning_effort": effort}
+    if effort == "none":
+        args["temperature"] = TEMPERATURE
+    return args
+
+
 def _to_wire_tools(tools: list[dict], provider: str) -> list[dict]:
     if provider != "gemini":
         return tools
@@ -172,10 +197,14 @@ class Llm:
         try:
             resp = self._client_for_live().chat.completions.create(
                 model=cfg.model, messages=messages, tools=_to_wire_tools(tools, cfg.provider) or None,
-                temperature=TEMPERATURE, max_tokens=MAX_TOKENS)
+                **_sampling_args(cfg.provider))
             raw = resp if isinstance(resp, dict) else resp.model_dump()
         except Exception as exc:                            # never echo provider errors to clients
-            log.warning("provider call failed: %s", type(exc).__name__)
+            # Operator log only: the error class plus the provider's parameter name and code, which say
+            # which setting was refused without logging any prompt or completion text.
+            param, code = getattr(exc, "param", None), getattr(exc, "code", None)
+            log.warning("provider call failed: %s param=%s code=%s", type(exc).__name__,
+                        str(param)[:64] if param else "-", str(code)[:64] if code else "-")
             raise LlmUnavailable("provider error") from None
         reply = _parse(raw, cfg.model)
         served = (reply.model or "").removeprefix("models/")

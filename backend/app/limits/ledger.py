@@ -34,6 +34,7 @@ PRICES_PER_MTOK: dict[str, tuple[Decimal, Decimal]] = {
     "gemini-3.5-flash": (Decimal("1.50"), Decimal("9.00")),   # output incl. thinking tokens; higher of the published figures
     "gemini-3.8-flash": (Decimal("1.50"), Decimal("7.50")),
     "gpt-4o-mini-2024-07-18": (Decimal("0.15"), Decimal("0.60")),   # M1 model, kept for comparison runs
+    "gpt-6-sol": (Decimal("2.00"), Decimal("10.00")),       # agent model (DV-19); OpenAI publishes no dated snapshot, gpt-6-sol is the only one
 }
 BUCKETS = ("dev", "verify", "demo", "e2e", "eval")
 SESSION_TOKENS = 40_000           # ~8 full turns of a 5-step loop at ~1k tokens per step
