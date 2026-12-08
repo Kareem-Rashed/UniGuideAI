@@ -5,3 +5,4 @@
 *.png binary
 *.safetensors binary
 *.woff2 binary
+*.jpg binary
