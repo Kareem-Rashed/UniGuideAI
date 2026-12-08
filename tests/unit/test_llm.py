@@ -66,6 +66,26 @@ def test_live_authorizes_calls_and_records(monkeypatch):
     assert [c[1].split()[0] for c in db.calls] == ["SELECT", "INSERT"]          # authorize, then record
 
 
+def test_live_openai_uses_max_completion_tokens_and_keeps_strict():
+    db = FakeDB([[(Decimal("0"), 0, 0)], None])
+    client = FakeClient(RAW)
+    c = llm.LlmConfig(mode="live", provider="openai", model="gpt-4o-mini-2024-07-18", base_url="http://x", api_key="test-key")
+    m = llm.Llm(c, ledger=ledger(db), client_factory=lambda _: client)
+    m.complete(MSGS, TOOLS, user_id="2026014", session=None)
+    assert client.sent["max_completion_tokens"] == 1024 and "max_tokens" not in client.sent
+    assert client.sent["extra_body"] == {"reasoning_effort": "none"} and client.sent["temperature"] == 0
+    assert client.sent["tools"] == TOOLS                                         # strict schemas sent as is
+
+
+def test_openai_reasoning_effort_other_than_none_drops_temperature(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "low")
+    assert llm._sampling_args("openai") == {"max_completion_tokens": 1024, "extra_body": {"reasoning_effort": "low"}}
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "max")
+    with pytest.raises(llm.LlmUnavailable):
+        llm._sampling_args("openai")
+    assert llm._sampling_args("gemini") == {"max_tokens": 1024, "temperature": 0}
+
+
 def test_live_refuses_before_calling_when_over_budget():
     client = FakeClient(RAW)
     m = llm.Llm(cfg("live"), ledger=ledger(FakeDB([[(Decimal("9.9999"), 0, 0)]])), client_factory=lambda c: client)
