@@ -239,7 +239,9 @@ def _load_engine() -> _Engine:
 
             # float32 needs ~7 GB RAM but prefill is ~6x faster than bfloat16 on CPUs without bf16 matrix units.
             dtype = {"float32": torch.float32, "bfloat16": torch.bfloat16}[os.environ.get("QLLM_DTYPE", "float32")]
-            torch.set_num_threads(max(1, os.cpu_count() or 1))
+            # Match the container's CPU limit: os.cpu_count() reports the host's processors, and more threads
+            # than the cgroup quota makes the scheduler throttle them (QLLM_THREADS is set from QLLM_CPUS).
+            torch.set_num_threads(max(1, int(os.environ.get("QLLM_THREADS") or os.cpu_count() or 1)))
             tokenizer = AutoTokenizer.from_pretrained(
                 str(directory), local_files_only=True, trust_remote_code=False)
             model = AutoModelForCausalLM.from_pretrained(
