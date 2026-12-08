@@ -149,7 +149,13 @@ jobs:
       - run: python -m pip install --require-hashes -r ci/modelscan.lock
       - name: Fetch + hash-verify the embedding model (the 3 GB Q-LLM weights are scanned locally when models.lock.yaml changes, DV-15)
         run: python scripts/model_lock.py fetch --role embedding
-      - run: modelscan -p models/cache
+      - name: ModelScan (exit 0 = scanned, no issues; 3 = no scannable files, i.e. safetensors only; anything else fails)
+        run: |
+          set +e
+          modelscan -p models/cache --show-skipped
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
 
   db-smoke:
     runs-on: ubuntu-24.04
@@ -197,6 +203,9 @@ jobs:
 
   secrets:
     runs-on: ubuntu-24.04
+    permissions:                   # gitleaks-action lists the PR's commits on pull_request events (read-only)
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with: { fetch-depth: 0, persist-credentials: false }
