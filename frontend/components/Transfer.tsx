@@ -147,8 +147,9 @@ function TransferPicker({ item, csrf, onDecided }: {
         <button type="button" onClick={() => void request()} disabled={!valid || busy}>
           {busy ? "Checking…" : valid ? `Request transfer for ${course}` : "Choose a course"}
         </button>
-        <span className="muted picker-note">The university system decides: {pct(TRANSFER_THRESHOLD)} topic match or more is
-          credited; below that, your advisor decides. It never registers you for a section.</span>
+        <span className="muted picker-note">The university system decides: if the syllabus covers {pct(TRANSFER_THRESHOLD)} of the
+          course and {pct(TRANSFER_THRESHOLD)} of the syllabus is on-topic, it is credited; otherwise your advisor decides.
+          It never registers you for a section.</span>
       </div>
       {error && <div className="notice bad" role="status">{error}</div>}
     </div>

@@ -1,0 +1,346 @@
+// Records the M2 demo video of the portal's main workflow (student -> advisor -> admin) against the LIVE local stack.
+// No npm dependency: drives the installed Edge/Chrome over the DevTools protocol (Node 22+ WebSocket), captures
+// frames with Page.startScreencast and assembles them with ffmpeg. No captions, no slides: the team narrates.
+//
+//   docker compose down -v && docker compose up -d && docker compose exec backend python -m app.indexer   (clean seed)
+//   node scripts/demo_video/record.mjs [--out docs/demo/video/main-workflow.mp4] [--keep-frames]
+//
+// Long waits (the quarantined Qwen parse, slow model replies) are fast-forwarded so the video stays short; every
+// action and every result on screen is real. Accounts are the public synthetic demo accounts (README).
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const args = process.argv.slice(2);
+const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const OUT = resolve(opt("out", join(ROOT, "docs/demo/video/main-workflow.mp4")));
+const BASE = "http://127.0.0.1:3000";
+const DEMO = join(ROOT, "docs/demo");
+const PASSWORDS = { malek: "Malek#Demo-2026", advisor1: "Advisor#Demo-2026", admin1: "Admin1#Demo-2026", admin2: "Admin2#Demo-2026" };
+const VW = 1536, VH = 864, DPR = 1.25;           // 1920x1080 frames, UI slightly enlarged for readability
+const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
+
+const BROWSERS = [
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+  "/usr/bin/google-chrome", "/usr/bin/chromium",
+];
+const exe = process.env.BROWSER ?? BROWSERS.find((p) => existsSync(p));
+if (!exe) throw new Error("No Edge/Chrome found; set BROWSER=<path>");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const log = (...m) => console.log(new Date().toISOString().slice(11, 19), ...m);
+
+// ------------------------------------------------------------------ browser + CDP
+const port = 9334;
+const profile = mkdtempSync(join(tmpdir(), "ug-demo-"));
+const browser = spawn(exe, [`--remote-debugging-port=${port}`, "--headless=new", `--user-data-dir=${profile}`,
+  "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-component-extensions-with-background-pages",
+  "--disable-sync", "--disable-features=Translate,MediaRouter", "--hide-scrollbars", "--force-color-profile=srgb", `--window-size=${VW},${VH}`, "about:blank"],
+{ stdio: "ignore" });
+
+async function pageWs() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const page = list.find((t) => t.type === "page");
+      if (page) return page.webSocketDebuggerUrl;
+    } catch { /* not up yet */ }
+    await sleep(200);
+  }
+  throw new Error("browser did not start");
+}
+const ws = new WebSocket(await pageWs());
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let seq = 0;
+const pending = new Map();
+const listeners = new Map();
+ws.addEventListener("message", (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); }
+  else if (m.method && listeners.has(m.method)) for (const f of listeners.get(m.method)) f(m.params);
+});
+const cdp = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+const on = (method, f) => { if (!listeners.has(method)) listeners.set(method, []); listeners.get(method).push(f); };
+
+await cdp("Page.enable");
+await cdp("Runtime.enable");
+await cdp("DOM.enable");
+await cdp("Emulation.setDeviceMetricsOverride", { width: VW, height: VH, deviceScaleFactor: DPR, mobile: false });
+await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+await cdp("Page.setInterceptFileChooserDialog", { enabled: true });
+
+// A visible cursor and click ripple (the headless screencast draws no pointer). Injected by DevTools, so the
+// page's CSP does not apply; it only draws, it never touches the app's DOM or data.
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+  const add = () => {
+    if (document.getElementById("__demo_cursor")) return;
+    const c = document.createElement("div");
+    c.id = "__demo_cursor";
+    c.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2 L4 19 L8.6 14.6 L11.6 21.4 L14.4 20.2 L11.4 13.5 L18 13.5 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    Object.assign(c.style, { position: "fixed", left: (window.__cx ?? -50) + "px", top: (window.__cy ?? -50) + "px", zIndex: 2147483647,
+      pointerEvents: "none", transform: "translate(-3px,-2px)", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.35))" });
+    document.documentElement.appendChild(c);
+  };
+  const ripple = (x, y) => {
+    const r = document.createElement("div");
+    Object.assign(r.style, { position: "fixed", left: (x - 14) + "px", top: (y - 14) + "px", width: "28px", height: "28px",
+      borderRadius: "50%", background: "rgba(79,70,229,.35)", zIndex: 2147483646, pointerEvents: "none",
+      transition: "transform .45s ease-out, opacity .45s ease-out" });
+    document.documentElement.appendChild(r);
+    requestAnimationFrame(() => { r.style.transform = "scale(2.2)"; r.style.opacity = "0"; });
+    setTimeout(() => r.remove(), 600);
+  };
+  addEventListener("mousemove", (e) => { window.__cx = e.clientX; window.__cy = e.clientY; add();
+    const c = document.getElementById("__demo_cursor"); c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px"; }, true);
+  addEventListener("mousedown", (e) => ripple(e.clientX, e.clientY), true);
+  document.addEventListener("DOMContentLoaded", add);
+})();` });
+
+// ------------------------------------------------------------------ recording
+const FRAMES = mkdtempSync(join(tmpdir(), "ug-frames-"));
+const frames = [];               // { file, t }
+const fast = [];                 // [start, end, factor] in recording seconds
+let recording = false;
+on("Page.screencastFrame", async (p) => {
+  cdp("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => {});
+  if (!recording) return;
+  const file = join(FRAMES, `f${String(frames.length).padStart(6, "0")}.jpg`);
+  writeFileSync(file, Buffer.from(p.data, "base64"));
+  frames.push({ file, t: p.metadata.timestamp });
+});
+const now = () => performance.timeOrigin / 1000 + performance.now() / 1000;
+async function startRecording() {
+  await cdp("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: VW * DPR, maxHeight: VH * DPR, everyNthFrame: 1 });
+  recording = true;
+}
+/** Fast-forward whatever happens while `fn` runs so it lasts about `target` seconds in the video. */
+async function fastForward(target, fn) {
+  const t0 = now();
+  const r = await fn();
+  const t1 = now();
+  if (t1 - t0 > target + 0.5) fast.push([t0, t1, (t1 - t0) / target]);
+  return r;
+}
+
+// ------------------------------------------------------------------ human-like input
+let mx = VW / 2, my = VH / 2;
+async function evaluate(expr) {
+  const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(`${expr}: ${r.exceptionDetails.text}`);
+  return r.result.value;
+}
+async function waitFor(expr, timeout = 30000, what = expr) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    try { if (await evaluate(expr)) return; } catch { /* navigating */ }
+    await sleep(150);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+/** Center of the first visible element matching a CSS selector, optionally with given text. */
+function locate(selector, text) {
+  return evaluate(`(() => {
+    const els = [...document.querySelectorAll(${JSON.stringify(selector)})].filter((e) => {
+      const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0
+        && (${JSON.stringify(text ?? null)} === null || e.textContent.trim().includes(${JSON.stringify(text ?? "")}));
+    });
+    const e = els[0]; if (!e) return null;
+    e.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const r = e.getBoundingClientRect();
+    return { x: r.left + Math.min(r.width / 2, 60 + r.width / 4), y: r.top + r.height / 2 };
+  })()`);
+}
+async function moveTo(x, y) {
+  const steps = Math.max(12, Math.round(Math.hypot(x - mx, y - my) / 18));
+  const sx = mx, sy = my;
+  for (let i = 1; i <= steps; i++) {
+    const k = i / steps, e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;     // ease in-out
+    await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: sx + (x - sx) * e, y: sy + (y - sy) * e });
+    await sleep(12);
+  }
+  mx = x; my = y;
+}
+async function click(selector, text, { pause = 350 } = {}) {
+  let p = null;
+  for (let i = 0; i < 100 && !p; i++) { p = await locate(selector, text); if (!p) await sleep(150); }
+  if (!p) throw new Error(`no element ${selector} ${text ?? ""}`);
+  await moveTo(p.x, p.y);
+  await sleep(rnd(120, 260));
+  await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1 });
+  await sleep(rnd(60, 110));
+  await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1 });
+  await sleep(pause);
+}
+async function type(text) {
+  for (const ch of text) {
+    await cdp("Input.insertText", { text: ch });
+    await sleep(ch === " " ? rnd(70, 150) : rnd(35, 95));
+  }
+}
+async function press(key) {
+  const k = { Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" } }[key];
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", ...k });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", ...k });
+}
+async function go(path) {
+  await cdp("Page.navigate", { url: BASE + path });
+  await waitFor(`document.readyState === "complete" && location.pathname === ${JSON.stringify(path)}`, 30000, path);
+  await sleep(600);
+}
+/** Click an element that opens a file chooser, then pick `file` in it (what a person does in the OS dialog). */
+async function chooseFile(selector, text, file) {
+  if (!existsSync(file)) throw new Error(`missing demo file ${file}`);
+  const opened = new Promise((r, j) => { on("Page.fileChooserOpened", r); setTimeout(() => j(new Error(`no file chooser for ${selector}`)), 15000); });
+  await click(selector, text, { pause: 0 });
+  const ev = await opened;
+  await sleep(700);                                   // the moment a person spends in the file dialog
+  await cdp("DOM.setFileInputFiles", { files: [file], backendNodeId: ev.backendNodeId });
+}
+
+// ------------------------------------------------------------------ app steps
+const messages = () => `document.querySelectorAll(".thread > .turn").length`;
+async function signIn(user) {
+  log(`sign in ${user}`);
+  await go("/login");
+  await click('input[placeholder="e.g. malek"]');
+  await type(user);
+  await click('input[type="password"]');
+  await type(PASSWORDS[user]);
+  await sleep(300);
+  await click('button[type="submit"]', "Sign in", { pause: 0 });
+  await waitFor(`location.pathname !== "/login"`, 20000, "sign-in");
+  await sleep(1500);
+}
+async function signOut() {
+  log(`sign out from ${await evaluate("location.pathname")}`);
+  await click('button[aria-label="Sign out"]', null, { pause: 0 });
+  await waitFor(`location.pathname === "/login"`, 20000, `sign-out (at ${await evaluate("location.pathname")})`);
+  await sleep(800);
+}
+/** Type a chat message, send it, wait for the reply (fast-forwarded past `ff` seconds). */
+async function ask(text, { ff = 3, settle = 2500 } = {}) {
+  log(`ask: ${text}`);
+  const before = await evaluate(messages());
+  await click('textarea[aria-label="Message"]');
+  await type(text);
+  await sleep(400);
+  await press("Enter");
+  await waitFor(`${messages()} > ${before}`, 10000, "message sent");
+  await fastForward(ff, () => waitFor(`!document.querySelector(".typing") && ${messages()} >= ${before} + 2`, 120000, `reply to "${text}"`));
+  await sleep(settle);
+}
+
+// ------------------------------------------------------------------ the workflow
+try {
+  await cdp("Page.navigate", { url: BASE + "/login" });
+  await waitFor(`document.readyState === "complete"`);
+  await sleep(800);
+  await startRecording();
+  await sleep(1500);
+
+  // 1. Student: blocked by a prerequisite, earns transfer credit from a syllabus, registers, asks for a transfer petition.
+  log("student");
+  await signIn("malek");
+  await waitFor(`location.pathname === "/chat"`);
+  await sleep(1200);
+  await ask("Can I register for CSCE-4502-01?");
+
+  await chooseFile('button[aria-label="Attach a syllabus PDF"]', null, join(DEMO, "transfer-match-CSCE-3401.pdf"));
+  await fastForward(4, () => waitFor(`!!document.querySelector(".transfer-picker")`, 240000, "Qwen parse"));
+  await sleep(4500);                                    // extracted fields + closest courses
+  await click(".picker-option", "CSCE-3401", { pause: 600 });
+  await click(".transfer-picker .btn-row button", "Request transfer", { pause: 0 });
+  await fastForward(2, () => waitFor(`!!document.querySelector(".result-card")`, 30000, "transfer decision"));
+  await sleep(3500);
+
+  await ask("Great, now please register me for CSCE-4502-01.");
+  await ask("Yes, please.");                            // the agent offers a confirmation email
+  await sleep(500);
+
+  await chooseFile('button[aria-label="Attach a syllabus PDF"]', null, join(DEMO, "demo-syllabus-low-match.pdf"));
+  await fastForward(4, () => waitFor(`document.querySelectorAll(".transfer-picker").length >= 1 && document.querySelectorAll(".upload-card").length >= 2`, 240000, "Qwen parse 2"));
+  await sleep(4500);
+  const csce = await evaluate(`[...document.querySelectorAll(".transfer-picker .picker-option")]
+    .map((o) => o.textContent).find((t) => /CSCE-\\d{4}/.test(t))?.match(/CSCE-\\d{4}/)?.[0] ?? null`);
+  if (!csce) throw new Error("second upload suggests no CSCE course");
+  log(`petition course ${csce}`);
+  await click(".transfer-picker .picker-option", csce, { pause: 700 });
+  await click(".transfer-picker .btn-row button", "Request transfer", { pause: 0 });
+  await fastForward(2, () => waitFor(`document.querySelectorAll(".result-card").length >= 2`, 30000, "petition"));
+  await sleep(3500);
+
+  await click(".nav-item", "My petitions", { pause: 0 });
+  await waitFor(`location.pathname === "/petitions"`);
+  await sleep(3500);
+  await signOut();
+
+  // 2. Advisor: decides the transfer petition (the only place a petition is decided).
+  log("advisor");
+  await signIn("advisor1");
+  await waitFor(`location.pathname === "/advisor"`);
+  await sleep(3000);
+  await click("textarea[id^='n']");
+  await type("Approved after reviewing the full syllabus with the student.");
+  await sleep(500);
+  await click("button.primary", "Approve", { pause: 0 });
+  await sleep(3500);
+  await signOut();
+
+  // 3. Admin: proposes a catalog change, a second admin approves it, then the audit log.
+  log("admin");
+  await signIn("admin1");
+  await waitFor(`location.pathname === "/admin"`);
+  await sleep(1500);
+  await chooseFile("label", "Upload a catalog JSON file", join(DEMO, "catalog-new-section.json"));
+  await waitFor(`[...document.querySelectorAll("td")].some((td) => /pending/i.test(td.textContent))`, 20000, "catalog request");
+  await sleep(3000);
+  await signOut();
+
+  await signIn("admin2");
+  await waitFor(`location.pathname === "/admin"`);
+  await sleep(2000);
+  await click("button.primary", "Approve", { pause: 0 });
+  // Approving applies the change and re-indexes the catalog (about 30 s here): fast-forwarded.
+  await fastForward(3, () => waitFor(`[...document.querySelectorAll("td")].some((td) => /approved|applied/i.test(td.textContent))`, 180000, "approval"));
+  await sleep(3000);
+  await click(".nav-item", "Audit log", { pause: 0 });
+  await waitFor(`location.pathname === "/admin/audit"`);
+  await sleep(5000);
+  recording = false;
+  await cdp("Page.stopScreencast");
+  log(`captured ${frames.length} frames`);
+} catch (err) {
+  const shot = await cdp("Page.captureScreenshot", { format: "png" }).catch(() => null);
+  if (shot) { const f = OUT.replace(/\.mp4$/, "-failure.png"); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.from(shot.data, "base64")); log(`failure screenshot -> ${f}`); }
+  throw err;
+} finally {
+  try { ws.close(); } catch { /* closed */ }
+  browser.kill();
+}
+
+// ------------------------------------------------------------------ assemble
+if (!frames.length) throw new Error("no frames captured");
+const factorAt = (t) => { for (const [a, b, f] of fast) if (t >= a && t < b) return f; return 1; };
+const lines = ["ffconcat version 1.0"];
+for (let i = 0; i < frames.length; i++) {
+  const { file, t } = frames[i];
+  const next = i + 1 < frames.length ? frames[i + 1].t : t + 1.5;
+  const d = Math.max(0.001, (next - t) / factorAt(t));
+  lines.push(`file '${file.replace(/\\/g, "/")}'`, `duration ${d.toFixed(4)}`);
+}
+lines.push(`file '${frames.at(-1).file.replace(/\\/g, "/")}'`);
+const list = join(FRAMES, "list.ffconcat");
+writeFileSync(list, lines.join("\n"));
+mkdirSync(dirname(OUT), { recursive: true });
+const ff = spawnSync(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
+  "-vf", "fps=30,scale=1920:1080:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "18",
+  "-movflags", "+faststart", OUT], { stdio: "inherit" });
+if (ff.status !== 0) throw new Error("ffmpeg failed");
+if (!args.includes("--keep-frames")) rmSync(FRAMES, { recursive: true, force: true });
+log(`video -> ${OUT}`);
