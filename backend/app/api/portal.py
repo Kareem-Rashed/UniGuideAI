@@ -1,6 +1,7 @@
 """Student petitions, advisor queue/decisions, admin CMS / kill switch / audit viewer. Called only by the BFF.
 
 Student   GET  /v1/petitions                                   own petitions (RLS)
+          GET  /v1/record                                      own standing, registered, completed, eligible courses (RLS)
 Advisor   GET  /v1/advisor/petitions                           advisees' queue
           POST /v1/advisor/petitions/{id}/decision {decision, note?}   R10: the only approval path
 Admin     GET/POST /v1/admin/catalog/requests                  C-15 (MFA-asserted admin JWT)
@@ -26,6 +27,7 @@ from ..audit.verify import recent
 from ..cms import service as cms
 from ..contracts.errors import OK, ErrorCode
 from ..dispatch import killswitch
+from ..record import service as record
 from .auth import Principal, require_admin, require_advisor, require_student
 from .errors import ApiError
 
@@ -42,6 +44,14 @@ def my_petitions(who: Principal = Depends(require_student)) -> dict[str, Any]:
                             "ORDER BY petition_id DESC LIMIT 50").fetchall()
     return {"items": [{"petition_id": int(p), "course_code": c, "kind": k, "status": s, "advisor_note": n}
                       for p, c, k, s, n in rows]}
+
+
+@router.get("/v1/record")
+def my_record(who: Principal = Depends(require_student)) -> dict[str, Any]:
+    data = record.load_record(db.connect, who.subject)
+    if not data:
+        raise ApiError(404, ErrorCode.E_NOT_FOUND)
+    return data
 
 
 # ------------------------------------------------------------------ advisor (R10)

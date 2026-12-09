@@ -7,6 +7,7 @@ import type {
   AdvisorPetition, AuditRow, CatalogRequest, ChatReply, KillSwitchState, PetitionItem, ToolEvent, UploadItem,
 } from "../api-types";
 import type { BackendReply, LoginResult } from "./backend";
+import { mockRecord } from "./mock-record";
 
 const USERS: Record<string, Omit<LoginResult, "jwt">> = {
   malek: { role: "student", user: "Malek (2026014)" },
@@ -53,6 +54,12 @@ function initState() {
       "CSCE-3401-01": { course: "CSCE-3401", capacity: 30, taken: 12, schedule: "Sun/Tue 10:00-11:30" },
       "CSCE-4502-01": { course: "CSCE-4502", capacity: 25, taken: 25, schedule: "Mon/Wed 12:00-13:30" },
       "MATH-2301-02": { course: "MATH-2301", capacity: 40, taken: 31, schedule: "Sun/Tue 14:00-15:30" },
+      "CSCE-1101-01": { course: "CSCE-1101", capacity: 40, taken: 22, schedule: "Sun/Tue 08:30-10:00" },
+      "CSCE-2301-01": { course: "CSCE-2301", capacity: 35, taken: 20, schedule: "Mon/Wed 10:00-11:30" },
+      "CSCE-3104-01": { course: "CSCE-3104", capacity: 20, taken: 20, schedule: "Mon/Wed 14:00-15:30" },
+      "CSCE-4801-01": { course: "CSCE-4801", capacity: 25, taken: 10, schedule: "Tue/Thu 12:00-13:30" },
+      "ENGL-1101-01": { course: "ENGL-1101", capacity: 30, taken: 9, schedule: "Tue/Thu 09:00-10:30" },
+      "MATH-1101-01": { course: "MATH-1101", capacity: 40, taken: 28, schedule: "Sun/Tue 12:00-13:30" },
     } as Record<string, Section>,
     enrolled: { malek: new Set(["MATH-2301-02"]), nour: new Set<string>() } as Record<string, Set<string>>,
     confirms: new Map<string, { user: string; section: string }>(),
@@ -177,6 +184,10 @@ export function mockCall(method: "GET" | "POST", path: string, jwt: string, body
   if (key === "POST /v1/chat") return ok(chat(username, String(b.message)));
   if (key === "POST /v1/chat/confirm") return confirm(username, String(b.confirm_id), String(b.decision));
 
+  if (key === "GET /v1/record") {
+    const rec = mockRecord(username, SECTIONS, enrolled[username] ?? new Set());
+    return rec ? ok(rec) : err("E_NOT_FOUND", 404);
+  }
   if (key === "GET /v1/uploads") return ok({ items: uploads[username] ?? [] });
   if (key === "POST /v1/uploads") {
     const bytes = Buffer.from(String(b.content_b64), "base64");

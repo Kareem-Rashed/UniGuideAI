@@ -134,3 +134,36 @@ export const ERROR_TEXT: Record<string, string> = {
 export function errorText(code: string | undefined): string {
   return (code && ERROR_TEXT[code]) || "Something went wrong.";
 }
+
+// GET /v1/record: the signed-in student's own standing, courses and eligibility (backend/app/record/service.py).
+export interface RecordCourse {
+  course_code: string;
+  title: string;          // catalog text (admin-written)
+  credits: number;
+}
+
+export interface RecordData {
+  student: { id: string; name: string; program: string };
+  standing: {
+    gpa: number | null;
+    credits_earned: number;
+    credits_registered: number;
+    credit_limit: number;
+    credits_left: number;
+    holds: string[];
+    can_register: boolean;
+  };
+  registered: (RecordCourse & { section_id: string; schedule: string })[];
+  completed: (RecordCourse & { term: string; grade: string; passed: boolean })[];
+  eligible: (RecordCourse & {
+    sections: { section_id: string; schedule: string; seats_left: number }[];
+    needs_overload: boolean;
+  })[];
+  blocked: (RecordCourse & { reasons: string[] })[];   // "prereq:CSCE-2301" or "no_open_seat"
+}
+
+export function reasonText(reason: string): string {
+  if (reason === "no_open_seat") return "No open seat";
+  if (reason.startsWith("prereq:")) return `Needs ${reason.slice(7)} first`;
+  return reason;
+}
