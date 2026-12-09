@@ -19,7 +19,17 @@ make up        # build + start the stack (postgres, mailpit, mail-mcp, qllm-work
 make index     # embed the catalog + stored syllabi into D3 (inside the backend container)
 ```
 
-- Portal: http://127.0.0.1:3000. Development sign-in, no password: `malek` and `nour` (students), `advisor1`, `admin1`, `admin2`.
+- Portal: http://127.0.0.1:3000. Development sign-in with the synthetic accounts below (dev only: the sign-in route is a 404 when `UNIGUIDE_ENV=prod`). Five wrong passwords for one username lock it for 5 minutes.
+
+| Username | Password | Role | Identity |
+|---|---|---|---|
+| `malek` | `Malek#Demo-2026` | student | 2026014, the walk-through student |
+| `nour` | `Nour#Demo-2026` | student | 2026002, the second student (isolation tests) |
+| `advisor1` | `Advisor#Demo-2026` | advisor | ADV001, advisor of both students |
+| `admin1` | `Admin1#Demo-2026` | admin | ADM001 (MFA is a stub in dev) |
+| `admin2` | `Admin2#Demo-2026` | admin | ADM002 |
+
+  These are public demo passwords for fake accounts. The backend keeps only scrypt hashes (`backend/app/security/sso.py`); the mock mode (`BACKEND_MODE=mock`) uses the same passwords. Do not reuse them anywhere real.
 - Captured email (Mailpit): http://127.0.0.1:8025
 - The backend and the worker are not published to the host. Only the Next.js BFF reaches the backend.
 - Seed data is generated deterministically (`make seed`, `SEED=2026`) and verified against its SHA-256 manifest when the database

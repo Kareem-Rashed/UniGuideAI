@@ -2,7 +2,7 @@
 // Synthetic data only (brief §3.1). Nothing here is reachable when BACKEND_MODE=live.
 // It imitates the backend's shapes and fixed error codes; it does NOT implement the real controls
 // (guard, SQL rules, RLS, audit chain). Verification tests must run against the real backend.
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type {
   AdvisorPetition, AuditRow, CatalogRequest, ChatReply, KillSwitchState, PetitionItem, ToolEvent, UploadItem,
 } from "../api-types";
@@ -16,9 +16,29 @@ const USERS: Record<string, Omit<LoginResult, "jwt">> = {
   admin2: { role: "admin", user: "Admin 2" },
 };
 
-export function mockLogin(username: string): LoginResult | null {
+// Mock-only demo passwords (the live backend stores scrypt hashes, see backend/app/security/sso.py).
+const PASSWORDS: Record<string, string> = {
+  malek: "Malek#Demo-2026",
+  nour: "Nour#Demo-2026",
+  advisor1: "Advisor#Demo-2026",
+  admin1: "Admin1#Demo-2026",
+  admin2: "Admin2#Demo-2026",
+};
+const failures: Record<string, number[]> = {};
+
+export function mockLogin(username: string, password: string): LoginResult | "locked" | null {
+  const now = Date.now();
+  const recent = (failures[username] ?? []).filter((t) => now - t < 5 * 60_000);
+  failures[username] = recent;
+  if (recent.length >= 5) return "locked";
   const u = USERS[username];
-  return u ? { ...u, jwt: `mock.${username}` } : null;
+  const expected = PASSWORDS[username];
+  if (!u || !expected || !timingSafeEqual(Buffer.from(password.padEnd(128)), Buffer.from(expected.padEnd(128)))) {
+    recent.push(now);
+    return null;
+  }
+  delete failures[username];
+  return { ...u, jwt: `mock.${username}` };
 }
 
 // ------------------------------------------------------------------ state

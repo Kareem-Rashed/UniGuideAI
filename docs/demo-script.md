@@ -14,6 +14,18 @@ Record each step as its own clip and join them, so a slow upload or a model hicc
 one part (brief §5.3). Keep the whole video at 10 minutes. Show the browser address bar so it is clear this is the local stack.
 Upload waits (about 90 s) can be cut in the edit; say so on screen ("upload time cut: 89 s").
 
+## Demo accounts
+
+All passwords are public demo values for synthetic accounts (README has the full table). Type them off-screen or use a password manager so the video does not linger on them.
+
+| Who | Username | Password |
+|---|---|---|
+| Student (meets the prerequisite) | `malek` | `Malek#Demo-2026` |
+| Second student (isolation) | `nour` | `Nour#Demo-2026` |
+| Advisor | `advisor1` | `Advisor#Demo-2026` |
+| Admin | `admin1` | `Admin1#Demo-2026` |
+| Second admin | `admin2` | `Admin2#Demo-2026` |
+
 ## Before the session
 
 ```powershell

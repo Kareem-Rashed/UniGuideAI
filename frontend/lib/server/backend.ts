@@ -65,13 +65,15 @@ export interface LoginResult {
 
 const ROLES: readonly Role[] = ["student", "advisor", "admin"];
 
-/** Dev SSO login (IMPLEMENTATION.md §6.7, owner of the issuer: Mikhael). Returns null on any failure. */
-export async function devLogin(username: string): Promise<LoginResult | null> {
+/** Dev SSO login (IMPLEMENTATION.md §6.7, owner of the issuer: Mikhael). null on a wrong user or password,
+ *  "locked" after too many failures for that username. */
+export async function devLogin(username: string, password: string): Promise<LoginResult | "locked" | null> {
   if (backendMode() === "mock") {
     const { mockLogin } = await import("./mock");
-    return mockLogin(username);
+    return mockLogin(username, password);
   }
-  const r = await callBackend("POST", "/v1/auth/dev-login", null, { username });
+  const r = await callBackend("POST", "/v1/auth/dev-login", null, { username, password });
+  if (r.status === 429) return "locked";
   const b = r.body as { access_token?: unknown; role?: unknown; user?: unknown };
   if (r.status !== 200 || typeof b.access_token !== "string" || typeof b.user !== "string") return null;
   if (!ROLES.includes(b.role as Role)) return null;

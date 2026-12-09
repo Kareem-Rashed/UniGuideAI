@@ -1,6 +1,6 @@
 // Session endpoint (decision 10). Owner: Salma.
 //   GET    -> { user, role, csrf } for the current session, or 401
-//   POST   -> dev login { username }; sets the HttpOnly session cookie (JWT stays server-side)
+//   POST   -> dev login { username, password }; sets the HttpOnly session cookie (JWT stays server-side)
 //   DELETE -> logout (CSRF-checked)
 import type { NextApiRequest, NextApiResponse } from "next";
 import { devLogin } from "@/lib/server/backend";
@@ -22,7 +22,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!sameOrigin(req)) return res.status(403).json({ code: "E_AUTH" });
     const username = (req.body as { username?: unknown } | undefined)?.username;
     if (typeof username !== "string" || !USERNAME_RE.test(username)) return res.status(400).json({ code: "E_INVALID" });
-    const login = await devLogin(username);
+    const password = (req.body as { password?: unknown }).password;
+    if (typeof password !== "string" || password.length < 1 || password.length > 128) {
+      return res.status(400).json({ code: "E_INVALID" });
+    }
+    const login = await devLogin(username, password);
+    if (login === "locked") return res.status(429).json({ code: "E_RATE_LIMIT" });
     if (!login) return res.status(401).json({ code: "E_AUTH" });
     destroySession(req, res);
     const s = createSession(res, login.jwt, login.role, login.user);

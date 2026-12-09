@@ -17,6 +17,8 @@ a restart signs everyone out, which is acceptable for a dev issuer).
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import re
 import threading
@@ -47,18 +49,53 @@ class DirectoryEntry:
     subject: str
     role: Role
     display: str
+    password_hash: str = ""     # "scrypt$n$r$p$salt_hex$hash_hex"; never a plaintext password
 
 
 # Synthetic directory (brief §3.1). Student and advisor IDs exist in db/seed/out/seed.sql:
 # Malek 2026014 is the M1 §1.6 walk-through student, Nour 2026002 the second student, ADV001 is
 # both students' advisor. Admins have no DB row; they only act through the CMS endpoints.
 DIRECTORY: dict[str, DirectoryEntry] = {
-    "malek": DirectoryEntry("2026014", "student", "Malek Fawzy (2026014)"),
-    "nour": DirectoryEntry("2026002", "student", "Nour Adel (2026002)"),
-    "advisor1": DirectoryEntry("ADV001", "advisor", "Dr. Hoda Saleh (ADV001)"),
-    "admin1": DirectoryEntry("ADM001", "admin", "Admin 1 (ADM001)"),
-    "admin2": DirectoryEntry("ADM002", "admin", "Admin 2 (ADM002)"),
+    "malek": DirectoryEntry("2026014", "student", "Malek Fawzy (2026014)",
+        "scrypt$16384$8$1$068197a81b8dfbe969738f878bbe2180$bbaee4e9c85ad1a12ea7f808028f33ce921bc58f9c6721ba022b5821f9ad03fb"),
+    "nour": DirectoryEntry("2026002", "student", "Nour Adel (2026002)",
+        "scrypt$16384$8$1$23001c6746de9eed917886921f26e57e$6c4a0f49daf5c266086ec043c1312e39b4b70751312e1e159ab5a5d0ce17b0a8"),
+    "advisor1": DirectoryEntry("ADV001", "advisor", "Dr. Hoda Saleh (ADV001)",
+        "scrypt$16384$8$1$9f39304421deab4ae6126a627078a615$446bbb1ce023c812a475ea6919d04f4e334d62334e4a22cb1b8586f75d6fb933"),
+    "admin1": DirectoryEntry("ADM001", "admin", "Admin 1 (ADM001)",
+        "scrypt$16384$8$1$f513c15eef66ed9dbe166ff0b5faad4e$885d1ae4d47dc84275c5a27ea5d8d252bf09bf4624a4e94419121f623a81ac5a"),
+    "admin2": DirectoryEntry("ADM002", "admin", "Admin 2 (ADM002)",
+        "scrypt$16384$8$1$9c142087069bbbe1bff341b94330f4cc$b5d10456f15736af46e4f660b56b4e3e634025634324c2b11bc7ac041459f42a"),
 }
+
+# Verified against when the username is unknown, so a wrong user and a wrong password cost the same time.
+_DUMMY_HASH = ("scrypt$16384$8$1$f75ecaf29ee3b5b71c901a95d0d9bb88$"
+               "d7dd95231cc4c3b3102094d3ad088cf3a436d8f170dcf84a0f7dfb7a22b94aa1")
+
+
+def hash_password(password: str, *, salt: bytes | None = None) -> str:
+    salt = os.urandom(16) if salt is None else salt
+    h = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt$16384$8$1${salt.hex()}${h.hex()}"
+
+
+def check_password(password: str, stored: str) -> bool:
+    try:
+        scheme, n, r, p, salt, digest = stored.split("$")
+        if scheme != "scrypt":
+            return False
+        got = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p), dklen=32)
+        return hmac.compare_digest(got, bytes.fromhex(digest))
+    except ValueError:
+        return False
+
+
+class LoginLocked(Exception):
+    """Too many failed sign-ins for this username inside the window."""
+
+
+MAX_FAILURES = 5
+LOCK_WINDOW_SECONDS = 5 * 60
 
 
 class InvalidToken(Exception):
@@ -106,6 +143,28 @@ class Verifier:
 class DevIssuer:
     def __init__(self, private_key) -> None:
         self._key = private_key
+        self._failures: dict[str, list[float]] = {}
+        self._flock = threading.Lock()
+
+    def authenticate(self, username: str, password: str, *, now: float | None = None) -> tuple[str, DirectoryEntry]:
+        """Check the password, then issue a token. LookupError for any wrong user or password (same time, same
+        answer); LoginLocked after MAX_FAILURES wrong attempts for one username inside LOCK_WINDOW_SECONDS.
+        In-process counter: fine for the single-replica deployment (DV-10(c))."""
+        t = time.time() if now is None else now
+        with self._flock:
+            recent = [f for f in self._failures.get(username, []) if t - f < LOCK_WINDOW_SECONDS]
+            self._failures[username] = recent
+            if len(recent) >= MAX_FAILURES:
+                raise LoginLocked()
+        entry = DIRECTORY.get(username)
+        ok = check_password(password, entry.password_hash if entry and entry.password_hash else _DUMMY_HASH)
+        if entry is None or not entry.password_hash or not ok:
+            with self._flock:
+                self._failures.setdefault(username, []).append(t)
+            raise LookupError("unknown user or wrong password")
+        with self._flock:
+            self._failures.pop(username, None)
+        return self.issue(username)
 
     def issue(self, username: str, *, now: int | None = None) -> tuple[str, DirectoryEntry]:
         entry = DIRECTORY.get(username)

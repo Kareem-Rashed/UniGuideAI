@@ -25,6 +25,7 @@ const POINTS = [
 export default function Login() {
   const router = useRouter();
   const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,10 +33,12 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const r = await api<SessionInfo>("POST", "session", undefined, { username: username.trim().toLowerCase() });
+    const r = await api<SessionInfo>("POST", "session", undefined, { username: username.trim().toLowerCase(), password });
     setBusy(false);
     if (r.ok && r.data) void router.replace(homeFor(r.data.role));
-    else setError(r.code === "E_AUTH" ? "We couldn't find that user." : errorText(r.code));
+    else if (r.code === "E_AUTH") setError("Wrong username or password.");
+    else if (r.code === "E_RATE_LIMIT") setError("Too many failed attempts. Try again in 5 minutes.");
+    else setError(errorText(r.code));
   }
 
   return (
@@ -72,7 +75,12 @@ export default function Login() {
               <input id="u" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username"
                 maxLength={32} required autoFocus placeholder="e.g. malek" />
             </div>
-            <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Continue"}</button>
+            <div className="field">
+              <label htmlFor="p">Password</label>
+              <input id="p" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password" maxLength={128} required />
+            </div>
+            <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
             {error && <p className="error" role="alert">{error}</p>}
           </form>
           <div className="demo-users">
