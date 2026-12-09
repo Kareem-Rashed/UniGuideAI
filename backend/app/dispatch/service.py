@@ -27,7 +27,7 @@ from ..contracts.errors import OK, ErrorCode
 from ..contracts.tools import (MAX_FREE_TEXT, TOOLS, CheckSectionArgs, CompletedCourse, DropSectionArgs,
                                MyRecord, NotificationSent, PetitionCreated, PetitionItem, PetitionList,
                                RegisterSectionArgs, SectionChanged, SectionInfo, SendNotificationArgs,
-                               PetitionKind, SubmitPetitionArgs, ToolResult, parse_args)
+                               PetitionListedKind, SubmitPetitionArgs, ToolResult, parse_args)
 from ..security import mcp_cap
 from ..security.tokens import TokenRejected, verify_capability
 from . import killswitch
@@ -173,7 +173,7 @@ class Dispatcher:
         with self._connect("dispatch_rw", student_id=sid) as conn:
             rows = conn.execute("SELECT petition_id, course_code, kind, status, advisor_note FROM petitions "
                                 "ORDER BY petition_id DESC LIMIT 10").fetchall()
-        items = [PetitionItem(petition_id=int(p), course_code=c, kind=PetitionKind(k), status=s) for p, c, k, s, _ in rows]
+        items = [PetitionItem(petition_id=int(p), course_code=c, kind=PetitionListedKind(k), status=s) for p, c, k, s, _ in rows]
         # Advisor notes are free text (D6, semi-trusted): only in untrusted_text, which taints the turn.
         notes = [f"P{p}: {n}" for p, _, _, _, n in rows if n]
         text = "\n".join(notes)[: MAX_FREE_TEXT * 3] or None
