@@ -51,14 +51,16 @@ export interface TransferSuggestion {
   course_code: string;
   title: string;
   credits: number;
-  equivalency: number;     // 0..1, share of the NVTU course's topics the syllabus covers
+  equivalency: number;     // 0..1, share of the NVTU course's topics the syllabus covers (coverage)
+  focus?: number;          // 0..1, share of the syllabus's topics that belong to this course (010)
 }
 
-/** Outcome of the database's 70% transfer-credit rule for one upload (008_transfer.sql). */
+/** Outcome of the database's transfer-credit rule for one upload (008, 010: coverage and focus both >= 70%). */
 export interface TransferOutcome {
   course_code: string;
   outcome: "credited" | "petition" | "error";
   equivalency?: number;          // 0..1, share of the NVTU course's topics the syllabus covers
+  focus?: number;                // 0..1, share of the syllabus's topics that belong to the course (010)
   petition_id?: number;
   petition_status?: PetitionStatus;
   code?: string;                 // E_* when outcome is "error"

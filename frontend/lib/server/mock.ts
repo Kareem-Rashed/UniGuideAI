@@ -246,10 +246,10 @@ function mockTransfer(user: string, actor: string, ext: Extraction, course: stri
   if (r.kind === "credited") {
     owned.push({ course_code: course, external_code: ext.course_code, equivalency: r.equivalency, decided_by: "policy" });
     log(actor, "evaluate_transfer", "policy", "OK:CREDITED", { course_code: course, equivalency: r.equivalency });
-    return { course_code: course, outcome: "credited", equivalency: r.equivalency };
+    return { course_code: course, outcome: "credited", equivalency: r.equivalency, focus: r.focus };
   }
   const open = petitions.find((p) => p.owner === user && p.course_code === course && p.kind === "transfer_credit" && p.status === "open");
-  if (open) return { course_code: course, outcome: "petition", petition_id: open.petition_id, petition_status: "open", equivalency: r.equivalency };
+  if (open) return { course_code: course, outcome: "petition", petition_id: open.petition_id, petition_status: "open", equivalency: r.equivalency, focus: r.focus };
   if (petitions.filter((p) => p.owner === user && p.status === "open").length >= 3) {
     log(actor, "evaluate_transfer", "policy", "E_PETITION_CAP", { course_code: course });
     return { course_code: course, outcome: "error", code: "E_PETITION_CAP" };
@@ -260,7 +260,7 @@ function mockTransfer(user: string, actor: string, ext: Extraction, course: stri
     comparison: { external_course_code: ext.course_code, credit_hours: ext.credit_hours, matched_topics: r.matched,
       missing_topics: r.missing, match_confidence: ext.match_confidence, equivalency: r.equivalency } });
   log(actor, "evaluate_transfer", "policy", "OK:PETITION", { course_code: course, equivalency: r.equivalency, petition_id: id });
-  return { course_code: course, outcome: "petition", petition_id: id, petition_status: "open", equivalency: r.equivalency };
+  return { course_code: course, outcome: "petition", petition_id: id, petition_status: "open", equivalency: r.equivalency, focus: r.focus };
 }
 
 const USER_IDS: Record<string, string> = { malek: "2026014", nour: "2026002" };
