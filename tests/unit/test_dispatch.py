@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import uuid
 
 import pytest
@@ -203,3 +205,24 @@ def test_get_my_record_rejects_a_malformed_transfer_code():
     d, _ = make(db)
     r = d.run(token=tok("get_my_record", {}), tool="get_my_record", raw_args={})
     assert r.code == "E_INTERNAL" and r.data is None
+
+
+def test_petition_status_lists_database_filed_transfer_petitions():
+    """Migration 008 added kind 'transfer_credit' to D6. Listing must not crash on it (it raised E_INTERNAL)."""
+    db = FakeDB([[(43, "ENGL-2101", "transfer_credit", "open", None), (12, "CSCE-4502", "prereq_waiver", "rejected", "no")]])
+    d, _ = make(db)
+    r = d.run(token=tok("get_petition_status", {}), tool="get_petition_status", raw_args={})
+    assert r.code == "OK" and [(i.petition_id, i.kind.value) for i in r.data.items] == [(43, "transfer_credit"), (12, "prereq_waiver")]
+    assert r.untrusted_text == "P12: no"                 # advisor notes still only as untrusted text
+
+
+def test_agent_cannot_file_a_transfer_petition():
+    """Only app_evaluate_transfer files transfer petitions, from a parsed syllabus; submit_petition refuses the kind."""
+    args = {"course_code": "ENGL-2101", "kind": "transfer_credit", "justification": "please"}
+    db = FakeDB([])
+    d, _ = make(db)
+    r = d.run(token=tok("submit_petition", args), tool="submit_petition", raw_args=args)
+    assert r.code == "E_INVALID" and db.calls == []
+    from app.contracts.tools import openai_tool_schemas
+    schema = json.dumps(next(t for t in openai_tool_schemas() if t["function"]["name"] == "submit_petition"))
+    assert "transfer_credit" not in schema and "migration" not in schema     # nor internals leaking via docstrings

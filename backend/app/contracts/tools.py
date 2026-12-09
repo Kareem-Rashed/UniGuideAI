@@ -50,10 +50,21 @@ class DropSectionArgs(_Strict):
     section_id: SectionId
 
 
+# Kinds the agent may FILE with submit_petition. transfer_credit is deliberately absent: only the database's
+# transfer rule (migrations 008/010) files those, from a parsed syllabus. Comments, not docstrings: pydantic would
+# copy a docstring into the tool schema the model sees (no internals in prompts, T-13).
 class PetitionKind(StrEnum):
     prereq_waiver = "prereq_waiver"
     overload = "overload"
     closed_section = "closed_section"
+
+
+# Kinds get_petition_status may REPORT: everything in D6, including database-filed transfer petitions.
+class PetitionListedKind(StrEnum):
+    prereq_waiver = "prereq_waiver"
+    overload = "overload"
+    closed_section = "closed_section"
+    transfer_credit = "transfer_credit"
 
 
 class SubmitPetitionArgs(_Strict):
@@ -178,7 +189,7 @@ class PetitionCreated(_Strict):
 class PetitionItem(_Strict):
     petition_id: int
     course_code: CourseCode
-    kind: PetitionKind
+    kind: PetitionListedKind
     status: Literal["open", "approved", "rejected"]
 
 
