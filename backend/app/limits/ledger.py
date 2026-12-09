@@ -37,7 +37,7 @@ PRICES_PER_MTOK: dict[str, tuple[Decimal, Decimal]] = {
     "gpt-6-sol": (Decimal("2.00"), Decimal("10.00")),       # agent model (DV-19); OpenAI publishes no dated snapshot, gpt-6-sol is the only one
 }
 BUCKETS = ("dev", "verify", "demo", "e2e", "eval")
-SESSION_TOKENS = 40_000           # ~8 full turns of a 5-step loop at ~1k tokens per step
+SESSION_TOKENS = 100_000          # ~20 chat turns: each model call re-sends the student's record (~1.5k tokens)
 STUDENT_DAILY_TOKENS = 200_000
 
 
