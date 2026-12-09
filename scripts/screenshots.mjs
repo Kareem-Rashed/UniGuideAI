@@ -11,6 +11,11 @@ import { join, resolve } from "node:path";
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : dflt; };
 const BASE = "http://127.0.0.1:3000";
+// Public demo passwords of the synthetic accounts (README).
+const DEMO_PASSWORDS = {
+  malek: "Malek#Demo-2026", nour: "Nour#Demo-2026", advisor1: "Advisor#Demo-2026",
+  admin1: "Admin1#Demo-2026", admin2: "Admin2#Demo-2026",
+};
 const THEME = opt("theme", "light");
 const OUT = resolve(opt("out", "docs/slides/img"));
 const W = 1440, H = 900;
@@ -83,7 +88,7 @@ async function shot(name, { full = false } = {}) {
 async function login(user) {
   await go("/login");
   await js(`localStorage.setItem('ug-theme', ${JSON.stringify(THEME)}); true`);
-  const ok = await js(`fetch('/api/session', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({username:${JSON.stringify(user)}})}).then(r => r.ok)`);
+  const ok = await js(`fetch('/api/session', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({username:${JSON.stringify(user)}, password:${JSON.stringify(DEMO_PASSWORDS[user])}})}).then(r => r.ok)`);
   if (!ok) throw new Error(`login failed for ${user}`);
 }
 async function logout() {

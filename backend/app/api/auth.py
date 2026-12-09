@@ -5,8 +5,9 @@ subject comes from a verified JWT (app.security.verify_request), never from the 
 Fail closed: if verification is unavailable every request is refused. Tests replace these with
 FastAPI dependency_overrides.
 
-POST /v1/auth/dev-login {username} -> {access_token, role, user}
+POST /v1/auth/dev-login {username, password} -> {access_token, role, user}
     Dev SSO stand-in (§6.7). Called only by the BFF; refused (404) when UNIGUIDE_ENV=prod.
+    Wrong user or password -> 401 E_AUTH (same answer, same time); 5 failures per username in 5 minutes -> 429 E_RATE_LIMIT.
 """
 
 from __future__ import annotations
@@ -70,15 +71,18 @@ router = APIRouter()
 class DevLoginIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     username: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]{1,32}$")]
+    password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
 
 @router.post("/v1/auth/dev-login")
 def dev_login(body: DevLoginIn) -> dict[str, str]:
     if os.environ.get("UNIGUIDE_ENV", "dev") == "prod":
         raise ApiError(404, ErrorCode.E_NOT_FOUND)
-    from ..security.sso import dev_issuer
+    from ..security.sso import LoginLocked, dev_issuer
     try:
-        token, entry = dev_issuer().issue(body.username)
+        token, entry = dev_issuer().authenticate(body.username, body.password)
+    except LoginLocked:
+        raise ApiError(429, ErrorCode.E_RATE_LIMIT) from None
     except LookupError:
         raise ApiError(401, ErrorCode.E_AUTH) from None
     return {"access_token": token, "role": entry.role, "user": entry.display}

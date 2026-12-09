@@ -58,10 +58,16 @@ def bearer(token: str) -> dict[str, str]:
 
 # ------------------------------------------------------------------ dev SSO + verify_request
 
+PASSWORDS = {
+    "malek": "Malek#Demo-2026", "nour": "Nour#Demo-2026", "advisor1": "Advisor#Demo-2026",
+    "admin1": "Admin1#Demo-2026", "admin2": "Admin2#Demo-2026",
+}
+
+
 def test_dev_login_route_issues_a_verifiable_token():
     from app.main import app
     c = TestClient(app)
-    r = c.post("/v1/auth/dev-login", json={"username": "malek"})
+    r = c.post("/v1/auth/dev-login", json={"username": "malek", "password": PASSWORDS["malek"]})
     assert r.status_code == 200
     body = r.json()
     assert body["role"] == "student" and "2026014" in body["user"]
@@ -69,17 +75,71 @@ def test_dev_login_route_issues_a_verifiable_token():
     assert ident.subject == "2026014" and ident.role == "student"
 
 
-def test_dev_login_unknown_user_and_bad_shape():
+def test_every_demo_user_signs_in_with_their_own_password_and_gets_their_role():
     from app.main import app
     c = TestClient(app)
-    assert c.post("/v1/auth/dev-login", json={"username": "mallory"}).json() == {"code": "E_AUTH"}
-    assert c.post("/v1/auth/dev-login", json={"username": "x' OR 1=1"}).status_code == 400
+    for name, pw in PASSWORDS.items():
+        body = c.post("/v1/auth/dev-login", json={"username": name, "password": pw}).json()
+        ident = sso.verifier().verify(body["access_token"])
+        assert ident.role == sso.DIRECTORY[name].role and ident.subject == sso.DIRECTORY[name].subject
+        assert ("mfa" in ident.amr) == (ident.role == "admin")
+
+
+def test_dev_login_unknown_user_wrong_password_and_bad_shape():
+    from app.main import app
+    c = TestClient(app)
+    assert c.post("/v1/auth/dev-login", json={"username": "mallory", "password": "x"}).json() == {"code": "E_AUTH"}
+    wrong = c.post("/v1/auth/dev-login", json={"username": "malek", "password": "not-the-password"})
+    assert wrong.status_code == 401 and wrong.json() == {"code": "E_AUTH"}       # same answer as an unknown user
+    assert c.post("/v1/auth/dev-login", json={"username": "malek", "password": PASSWORDS["nour"]}).status_code == 401
+    assert c.post("/v1/auth/dev-login", json={"username": "malek"}).status_code == 400          # password required
+    assert c.post("/v1/auth/dev-login", json={"username": "malek", "password": ""}).status_code == 400
+    assert c.post("/v1/auth/dev-login", json={"username": "x' OR 1=1", "password": "x"}).status_code == 400
+
+
+def test_dev_login_locks_a_username_after_five_failures_but_not_others():
+    from app.main import app
+    c = TestClient(app)
+    for _ in range(sso.MAX_FAILURES):
+        assert c.post("/v1/auth/dev-login", json={"username": "nour", "password": "guess"}).status_code == 401
+    locked = c.post("/v1/auth/dev-login", json={"username": "nour", "password": PASSWORDS["nour"]})
+    assert locked.status_code == 429 and locked.json() == {"code": "E_RATE_LIMIT"}   # even the right password
+    ok = c.post("/v1/auth/dev-login", json={"username": "malek", "password": PASSWORDS["malek"]})
+    assert ok.status_code == 200                                                      # other users unaffected
+
+
+def test_lockout_expires_and_a_success_clears_the_count():
+    issuer = sso.dev_issuer()
+    t0 = 1_000_000.0
+    for i in range(sso.MAX_FAILURES):
+        with pytest.raises(LookupError):
+            issuer.authenticate("malek", "guess", now=t0 + i)
+    with pytest.raises(sso.LoginLocked):
+        issuer.authenticate("malek", PASSWORDS["malek"], now=t0 + 10)
+    token, _ = issuer.authenticate("malek", PASSWORDS["malek"], now=t0 + sso.LOCK_WINDOW_SECONDS + 10)
+    assert sso.verifier().verify(token).role == "student"
+    for _ in range(sso.MAX_FAILURES - 1):
+        with pytest.raises(LookupError):
+            issuer.authenticate("malek", "guess", now=t0 + 1000)
+    issuer.authenticate("malek", PASSWORDS["malek"], now=t0 + 1001)
+    with pytest.raises(LookupError):                       # counter was cleared, so this is failure 1, not 5
+        issuer.authenticate("malek", "guess", now=t0 + 1002)
+
+
+def test_passwords_are_stored_hashed_and_checked_in_constant_time_form():
+    for name, entry in sso.DIRECTORY.items():
+        assert entry.password_hash.startswith("scrypt$") and PASSWORDS[name] not in entry.password_hash
+        assert sso.check_password(PASSWORDS[name], entry.password_hash)
+        assert not sso.check_password(PASSWORDS[name] + "x", entry.password_hash)
+    assert not sso.check_password("anything", "not-a-hash")
+    h1, h2 = sso.hash_password("same"), sso.hash_password("same")
+    assert h1 != h2 and sso.check_password("same", h1) and sso.check_password("same", h2)    # salted
 
 
 def test_dev_login_disabled_in_prod(monkeypatch):
     from app.main import app
     monkeypatch.setenv("UNIGUIDE_ENV", "prod")
-    r = TestClient(app).post("/v1/auth/dev-login", json={"username": "malek"})
+    r = TestClient(app).post("/v1/auth/dev-login", json={"username": "malek", "password": PASSWORDS["malek"]})
     assert r.status_code == 404
     with pytest.raises(RuntimeError):
         sso.dev_issuer()
