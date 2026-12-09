@@ -102,6 +102,9 @@ def test_worker_failures_map_to_fixed_codes(status, body, code):
 # --------------------------------------------------------------------------- service: identity
 class FakeConn:
     transfer_result = "OK:CREDITED:0.714"
+    owned_syllabus = ("42",)          # RLS view of the caller's own uploads; None = not theirs / not found
+    suggestions = [("CSCE-3401", "Introduction to Computer Security", 3, 0.857),
+                   ("CSCE-4101", "Network Security", 3, 0.6)]
 
     def __init__(self, log):
         self.log = log
@@ -115,7 +118,12 @@ class FakeConn:
             return ("42",)
         if "app_evaluate_transfer" in self.log[-1][0]:
             return (self.transfer_result,)
+        if "FROM syllabi s JOIN uploads u" in self.log[-1][0]:
+            return self.owned_syllabus
         return ("11111111-1111-4111-8111-111111111111", datetime(2026, 12, 5, tzinfo=timezone.utc))
+
+    def fetchall(self):
+        return list(self.suggestions) if "app_suggest_transfer" in self.log[-1][0] else []
 
     def __iter__(self):
         return iter([("T001",), ("T004",)])
@@ -137,7 +145,8 @@ def test_upload_writes_as_ingest_writer_with_caller_identity_only():
                                  connect=fake_connect(calls, log), on_parsed=indexed.append)
     assert view.status == "parsed" and view.extraction["course_code"] == "SEC 201"
     assert indexed == ["42"]          # the new syllabus is handed to the indexer
-    assert calls == [("ingest_writer", "2026014"), ("ingest_writer", "2026014")]
+    # insert upload, store syllabus, list the closest courses: all as the caller, never another identity
+    assert calls == [("ingest_writer", "2026014")] * 3
     # The owner is never a SQL parameter: it is always app.current_student() from the session.
     inserts = [(sql, p) for sql, p in log if sql.startswith("INSERT")]
     assert all("app.current_student()" in sql for sql, _ in inserts)
@@ -176,6 +185,50 @@ def test_no_named_course_means_no_transfer_evaluation():
                                  connect=fake_connect(calls, log), on_parsed=lambda _: None, audit=audit.append)
     assert view.transfer is None and audit == []
     assert not any("app_evaluate_transfer" in sql for sql, _ in log)
+
+
+def test_no_named_course_lists_the_closest_courses_without_deciding_anything():
+    calls, log, audit = [], [], []
+    view = service.handle_upload("2026014", "cyb220.pdf", b64(b"%PDF-1.7"),
+                                 extractor=lambda data, topics: Outcome(SyllabusExtraction(**GOOD), None),
+                                 connect=fake_connect(calls, log), on_parsed=lambda _: None, audit=audit.append)
+    assert [s["course_code"] for s in view.suggestions] == ["CSCE-3401", "CSCE-4101"]
+    assert view.suggestions[0] == {"course_code": "CSCE-3401", "title": "Introduction to Computer Security",
+                                   "credits": 3, "equivalency": 0.857}
+    assert ("SELECT course_code, title, credits, equivalency::float FROM app_suggest_transfer(%s)", (42,)) in log
+    assert calls[-1] == ("ingest_writer", "2026014") and audit == []       # suggesting is read only
+    assert view.to_json()["suggestions"] == view.suggestions
+
+
+def test_a_named_course_skips_the_suggestions():
+    calls, log = [], []
+    view = service.handle_upload("2026014", "cyb220.pdf", b64(b"%PDF-1.7"),
+                                 extractor=lambda data, topics: Outcome(SyllabusExtraction(**GOOD), None),
+                                 connect=fake_connect(calls, log), on_parsed=lambda _: None,
+                                 target_course="CSCE-3401", audit=lambda _: None)
+    assert view.suggestions is None and not any("app_suggest_transfer" in sql for sql, _ in log)
+
+
+def test_confirmed_course_runs_the_database_rule_for_the_callers_own_upload():
+    calls, log, audit = [], [], []
+    out = service.request_transfer("2026014", "11111111-1111-4111-8111-111111111111", "CSCE-3401",
+                                   connect=fake_connect(calls, log), audit=audit.append)
+    assert out == {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.714}
+    assert ("SELECT app_evaluate_transfer(%s, %s)", (42, "CSCE-3401")) in log
+    assert set(calls) == {("ingest_writer", "2026014")}                  # identity only from the caller
+    assert audit[0].phase == "policy" and audit[0].tool == "evaluate_transfer"
+
+
+def test_confirming_an_upload_that_is_not_yours_decides_nothing():
+    calls, log, audit = [], [], []
+    FakeConn.owned_syllabus = None
+    try:
+        with pytest.raises(service.TransferNotFound):
+            service.request_transfer("2026014", "22222222-2222-4222-8222-222222222222", "CSCE-3401",
+                                     connect=fake_connect(calls, log), audit=audit.append)
+    finally:
+        FakeConn.owned_syllabus = ("42",)
+    assert audit == [] and not any("app_evaluate_transfer" in sql for sql, _ in log)
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -246,6 +299,30 @@ def test_identity_comes_from_the_token_not_the_body(as_malek, monkeypatch):
 def test_refused_file_returns_400_code(as_malek):
     r = http.post("/v1/uploads", json={"filename": "a.png", "content_b64": b64(b"\x89PNG\xff\xfe")})
     assert r.status_code == 400 and r.json() == {"code": "E_FILE_TYPE"}
+
+
+def test_transfer_route_uses_the_token_identity_and_validates_input(as_malek, monkeypatch):
+    seen = {}
+
+    def fake(student_id, upload_id, course, **_):
+        seen.update(student=student_id, upload=upload_id, course=course)
+        return {"course_code": course, "outcome": "credited", "equivalency": 0.857}
+    monkeypatch.setattr(service, "request_transfer", fake)
+    uid = "11111111-1111-4111-8111-111111111111"
+    r = http.post(f"/v1/uploads/{uid}/transfer", json={"course_code": "CSCE-3401"})
+    assert r.status_code == 200 and r.json()["outcome"] == "credited"
+    assert seen == {"student": "2026014", "upload": uid, "course": "CSCE-3401"}
+    for bad in ({"course_code": "CSCE 3401"}, {"course_code": "CSCE-3401", "student_id": "2026002"}, {}):
+        assert http.post(f"/v1/uploads/{uid}/transfer", json=bad).status_code == 400
+    assert http.post("/v1/uploads/not-a-uuid/transfer", json={"course_code": "CSCE-3401"}).status_code == 400
+
+
+def test_transfer_route_returns_404_for_an_upload_that_is_not_yours(as_malek, monkeypatch):
+    def fake(*_, **__):
+        raise service.TransferNotFound("x")
+    monkeypatch.setattr(service, "request_transfer", fake)
+    r = http.post("/v1/uploads/11111111-1111-4111-8111-111111111111/transfer", json={"course_code": "CSCE-3401"})
+    assert r.status_code == 404 and r.json() == {"code": "E_NOT_FOUND"}
 
 
 def test_validation_errors_do_not_echo_input(as_malek):

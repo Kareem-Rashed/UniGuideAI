@@ -182,10 +182,11 @@ SET ROLE ingest_writer;
 SELECT set_config('app.current_student_id', '2026300', false);
 SELECT pg_temp.expect('transfer 75% -> credited by policy', app_evaluate_transfer(301, 'CSCE-3401'), 'OK:CREDITED:0.750');
 SELECT pg_temp.expect('same course again -> E_ALREADY_CREDITED', app_evaluate_transfer(301, 'CSCE-3401'), 'E_ALREADY_CREDITED');
-SELECT pg_temp.expect('transfer 25% -> petition', split_part(app_evaluate_transfer(302, 'CSCE-3104'), ':', 2), 'PETITION');
+-- ingest_writer cannot read app.petitions, so the second call is compared with the first call's petition id.
+SELECT app_evaluate_transfer(302, 'CSCE-3104') AS first_low \gset
+SELECT pg_temp.expect('transfer 25% -> petition', split_part(:'first_low', ':', 2), 'PETITION');
 SELECT pg_temp.expect('a second low result reuses the open petition',
-       split_part(app_evaluate_transfer(302, 'CSCE-3104'), ':', 3),
-       (SELECT petition_id::text FROM app.petitions WHERE student_id = '2026300' AND kind = 'transfer_credit'));
+       split_part(app_evaluate_transfer(302, 'CSCE-3104'), ':', 3), split_part(:'first_low', ':', 3));
 SELECT pg_temp.expect('another student''s syllabus -> E_NOT_FOUND', app_evaluate_transfer(303, 'CSCE-3104'), 'E_NOT_FOUND');
 SELECT pg_temp.expect('bad course code -> E_INVALID', app_evaluate_transfer(301, 'SEC 201'), 'E_INVALID');
 DO $$ BEGIN

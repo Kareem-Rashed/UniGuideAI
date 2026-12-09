@@ -95,7 +95,7 @@ services:
       QLLM_THREADS: ${QLLM_CPUS:-4}    # torch threads = the CPU limit below (more threads than the quota get throttled)
     volumes:
       - ./models/cache:/models:ro
-    mem_limit: 8g                  # float32 Qwen2.5-1.5B on CPU needs ~7 GB (QLLM_DTYPE=bfloat16 halves it, ~3x slower)
+    mem_limit: ${QLLM_MEM_LIMIT:-8g}   # float32 Qwen2.5-1.5B on CPU needs ~7 GB (QLLM_DTYPE=bfloat16 halves it, ~3x slower)
     cpus: ${QLLM_CPUS:-4}
 
   mail-mcp:

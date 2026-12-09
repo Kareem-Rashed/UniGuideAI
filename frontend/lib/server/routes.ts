@@ -12,6 +12,8 @@ export interface Route {
 }
 
 const ID = "([0-9]{1,10})";
+const UPLOAD_ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{1,10})";   // uuid (live) or number (mock)
+const COURSE_CODE = /^[A-Z]{4}-[0-9]{4}$/;
 const MAX_MESSAGE = 2000;
 const MAX_NOTE = 1000;
 const MAX_UPLOAD_B64 = Math.ceil((2 * 1024 * 1024) / 3) * 4; // 2 MB file (C-16), base64-encoded
@@ -29,6 +31,10 @@ export const ROUTES: readonly Route[] = [
   { method: "POST", pattern: /^uploads$/, roles: ["student"], backend: () => "/v1/uploads",
     validate: (b) => isObj(b) && str(b.filename, 200) && str(b.content_b64, MAX_UPLOAD_B64)
       && (b.target_course === undefined || (typeof b.target_course === "string" && /^[A-Z]{4}-[0-9]{4}$/.test(b.target_course))) },
+  // The student confirms which NVTU course an uploaded syllabus should count for; the database decides (009, 008).
+  { method: "POST", pattern: new RegExp(`^uploads/${UPLOAD_ID}/transfer$`), roles: ["student"],
+    backend: (m) => `/v1/uploads/${m[1]}/transfer`,
+    validate: (b) => isObj(b) && typeof b.course_code === "string" && COURSE_CODE.test(b.course_code) },
   { method: "GET", pattern: /^petitions$/, roles: ["student"], backend: () => "/v1/petitions" },
   { method: "GET", pattern: /^record$/, roles: ["student"], backend: () => "/v1/record" },
 

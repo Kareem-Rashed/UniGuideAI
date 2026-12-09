@@ -2,8 +2,10 @@
 
     checks (backend) -> uploads row 'pending' -> worker (parse + Q-LLM) -> re-validate
     -> syllabi row + 'parsed'   |   'failed' on any problem
-    -> (target_course given) app_evaluate_transfer(): transfer credit at >= 70% topic equivalency,
-       otherwise a transfer_credit petition. The rule runs in SQL; this code only reports and audits it.
+    -> no course named: app_suggest_transfer() lists the closest NVTU courses (read only); the student
+       confirms one with POST /v1/uploads/{id}/transfer -> request_transfer()
+    -> course named or confirmed: app_evaluate_transfer(): transfer credit at >= 70% topic equivalency,
+       otherwise a transfer_credit petition. The rules run in SQL; this code only reports and audits them.
 
 All DB work runs as `ingest_writer` with app.current_student_id set from the caller's verified
 identity. The owner column is written as app.current_student() inside SQL, so the owner can only
@@ -27,7 +29,7 @@ from .checks import UploadRejected, decode_upload
 from .worker_client import Outcome
 from .worker_client import extract as worker_extract
 
-__all__ = ["UploadRejected", "UploadView", "handle_upload", "list_uploads"]
+__all__ = ["UploadRejected", "UploadView", "handle_upload", "list_uploads", "request_transfer", "suggest_transfer"]
 
 Extractor = Callable[[bytes, frozenset[str]], Outcome]
 
@@ -41,11 +43,13 @@ class UploadView:
     extraction: dict[str, Any] | None
     code: str | None = None     # why it failed (fixed code), never content
     transfer: dict[str, Any] | None = None   # outcome of the transfer-credit rule, if a course was named
+    suggestions: list[dict[str, Any]] | None = None   # closest NVTU courses, while no transfer is decided
 
     def to_json(self) -> dict[str, Any]:
         return {"upload_id": self.upload_id, "filename": self.filename, "status": self.status,
                 "created_at": self.created_at.isoformat(), "extraction": self.extraction,
-                "transfer": self.transfer, **({"code": self.code} if self.code else {})}
+                "transfer": self.transfer, "suggestions": self.suggestions,
+                **({"code": self.code} if self.code else {})}
 
 
 KNOWN_CODES = {c.value for c in ErrorCode}
@@ -77,6 +81,30 @@ def evaluate_transfer(student_id: str, syllabus_id: str, course: str, *, connect
                                 "equivalency": result.get("equivalency"), "petition_id": result.get("petition_id")},
                      verdict=verdict))
     return result
+
+
+def suggest_transfer(student_id: str, syllabus_id: str, *, connect=db.connect) -> list[dict[str, Any]]:
+    """Up to 3 NVTU courses ranked by topic equivalency (SQL, read only). Empty if nothing overlaps."""
+    with connect("ingest_writer", student_id=student_id) as conn:
+        rows = conn.execute("SELECT course_code, title, credits, equivalency::float FROM app_suggest_transfer(%s)",
+                            (int(syllabus_id),)).fetchall()
+    return [{"course_code": c, "title": t, "credits": int(cr), "equivalency": float(eq)} for c, t, cr, eq in rows]
+
+
+class TransferNotFound(Exception):
+    pass
+
+
+def request_transfer(student_id: str, upload_id: str, course: str, *, connect=db.connect,
+                     audit: Callable[[AuditEvent], None] = audit_record) -> dict[str, Any]:
+    """The student confirmed `course` for one of their parsed uploads. student_id MUST come from the token.
+    RLS on ingest_writer limits the lookup to the caller's own uploads; app_evaluate_transfer checks again."""
+    with connect("ingest_writer", student_id=student_id) as conn:
+        row = conn.execute("SELECT s.syllabus_id::text FROM syllabi s JOIN uploads u USING (upload_id) "
+                           " WHERE u.upload_id = %s::uuid", (upload_id,)).fetchone()
+    if row is None:
+        raise TransferNotFound(upload_id)
+    return evaluate_transfer(student_id, row[0], course, connect=connect, audit=audit)
 
 
 def _index(syllabus_id: str) -> None:
@@ -117,7 +145,9 @@ def handle_upload(student_id: str, filename: str, content_b64: str, *,
         on_parsed(syllabus_id)   # after the commit, so the indexer (another role) can read the new row
         transfer = (evaluate_transfer(owner, syllabus_id, target_course, connect=connect, audit=audit)
                     if target_course else None)
-        return UploadView(upload_id, name, "parsed", created_at, e.model_dump(), transfer=transfer)
+        suggestions = None if transfer else suggest_transfer(owner, syllabus_id, connect=connect)
+        return UploadView(upload_id, name, "parsed", created_at, e.model_dump(), transfer=transfer,
+                          suggestions=suggestions)
 
     with connect("ingest_writer", student_id=student_id) as conn:
         conn.execute("UPDATE uploads SET status = 'failed' WHERE upload_id = %s", (upload_id,))
@@ -143,8 +173,13 @@ def list_uploads(student_id: str, *, connect=db.connect) -> list[UploadView]:
             if int(sid) not in outcomes or outcomes[int(sid)]["outcome"] != "credited":
                 outcomes[int(sid)] = {"course_code": course, "outcome": "petition", "petition_id": int(pid),
                                       "petition_status": status}
-    return [UploadView(uid, fname, status, created,
-                       None if code is None else {"course_code": code, "credit_hours": hours,
-                                                  "topics_covered": topics, "match_confidence": conf},
-                       transfer=None if syl is None else outcomes.get(int(syl)))
-            for uid, fname, status, created, code, hours, topics, conf, syl in rows]
+    views = []
+    for uid, fname, status, created, code, hours, topics, conf, syl in rows:
+        transfer = None if syl is None else outcomes.get(int(syl))
+        # Still undecided: offer the closest courses again, so a transfer can be requested from history later.
+        suggestions = suggest_transfer(student_id, str(syl), connect=connect) if syl is not None and transfer is None else None
+        views.append(UploadView(uid, fname, status, created,
+                                None if code is None else {"course_code": code, "credit_hours": hours,
+                                                           "topics_covered": topics, "match_confidence": conf},
+                                transfer=transfer, suggestions=suggestions))
+    return views

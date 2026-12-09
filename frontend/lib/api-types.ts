@@ -36,12 +36,22 @@ export interface Extraction {
 }
 
 export interface UploadItem {
-  upload_id: number;
+  upload_id: string;
   filename: string;        // untrusted
   status: "pending" | "parsed" | "failed";
   created_at: string;
   extraction: Extraction | null;
-  transfer?: TransferOutcome | null;   // set when the upload named an NVTU course
+  transfer?: TransferOutcome | null;   // set once a transfer was requested for an NVTU course
+  suggestions?: TransferSuggestion[] | null;   // closest NVTU courses while no transfer is decided (009)
+  code?: string;           // E_* when status is "failed"
+}
+
+/** One NVTU course the database ranked against an uploaded syllabus (009_transfer_suggest.sql). */
+export interface TransferSuggestion {
+  course_code: string;
+  title: string;
+  credits: number;
+  equivalency: number;     // 0..1, share of the NVTU course's topics the syllabus covers
 }
 
 /** Outcome of the database's 70% transfer-credit rule for one upload (008_transfer.sql). */

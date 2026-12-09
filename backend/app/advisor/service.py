@@ -9,16 +9,28 @@
 - Justifications and notes are untrusted free text: returned as plain strings for the sanitizer
   (C-01), never as HTML.
 - Every decision writes a 'human' audit row naming the advisor as approver, before the decision.
+- After a decision lands, the student is emailed the fixed `petition_decided` template (only the petition
+  number is filled in). This is the one mail path outside the agent: the backend mints the same one-use
+  mail-mcp capability, bound to the petition's owner (read from the database, never from the request) and
+  that petition. It is best-effort: a failed email or an ON kill switch never undoes the decision, and the
+  outcome is audited.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 
 from .. import db
 from ..audit.writer import record
 from ..contracts.audit import AuditEvent
 from ..contracts.errors import OK, ErrorCode
+from ..contracts.tools import TemplateId
+from ..dispatch import killswitch
+from ..dispatch.mail import MailError, default_mail_client
+from ..security import mcp_cap
+
+log = logging.getLogger("uniguide.advisor")
 
 KNOWN = {c.value for c in ErrorCode}
 
@@ -56,8 +68,28 @@ def queue(advisor_id: str, *, connect: Callable = db.connect) -> list[dict]:
     return out
 
 
+def email_decision(student_id: str, petition_id: int, *, connect: Callable = db.connect) -> str:
+    """Send `petition_decided` for P<petition_id> to its owner. Returns "OK" or a fixed error code."""
+    try:
+        killswitch.assert_off(connect=connect)
+    except killswitch.KillSwitchOn:
+        return ErrorCode.E_KILL_SWITCH.value
+    ref = f"P{petition_id}"
+    try:
+        cap, _ = mcp_cap.mint(template_id=TemplateId.petition_decided, reference_id=ref, student_id=student_id)
+        status = default_mail_client().send(template_id=TemplateId.petition_decided.value, reference_id=ref,
+                                            capability=cap)
+    except MailError:
+        return ErrorCode.E_UPSTREAM.value
+    except Exception:
+        log.exception("decision email failed")
+        return ErrorCode.E_UPSTREAM.value
+    return status if status == OK or status in KNOWN else ErrorCode.E_UPSTREAM.value
+
+
 def decide(advisor_id: str, petition_id: int, decision: str, note: str | None, *,
-           connect: Callable = db.connect, audit: Callable[[AuditEvent], None] = record) -> str:
+           connect: Callable = db.connect, audit: Callable[[AuditEvent], None] = record,
+           notify: Callable[..., str] = email_decision) -> str:
     if decision not in ("approved", "rejected"):
         return ErrorCode.E_INVALID.value
     audit(AuditEvent(phase="human", user_id=advisor_id, tool="decide_petition",
@@ -65,8 +97,17 @@ def decide(advisor_id: str, petition_id: int, decision: str, note: str | None, *
                      verdict=f"requested:{decision}", approver=advisor_id))
     with connect("advisor_rw", advisor_id=advisor_id) as conn:
         (raw,) = conn.execute("SELECT app_decide_petition(%s, %s, %s)", (petition_id, decision, note)).fetchone()
+        owner = None
+        if raw == OK:   # RLS: an advisor sees only their own advisees' petitions
+            row = conn.execute("SELECT student_id FROM petitions WHERE petition_id = %s", (petition_id,)).fetchone()
+            owner = row[0] if row else None
     code = raw if raw in KNOWN or raw == OK else ErrorCode.E_INTERNAL.value
     audit(AuditEvent(phase="human", user_id=advisor_id, tool="decide_petition",
                      arguments={"petition_id": petition_id}, verdict=code if code != OK else decision,
                      approver=advisor_id))
+    if code == OK and owner:
+        sent = notify(owner, petition_id, connect=connect)
+        audit(AuditEvent(phase="human", user_id=advisor_id, tool="send_notification",
+                         arguments={"template_id": TemplateId.petition_decided.value, "reference_id": f"P{petition_id}"},
+                         verdict=sent, approver=advisor_id))
     return code

@@ -53,6 +53,17 @@ export function equivalency(topics: string[], course: string): number {
   return Math.round((want.filter((t) => topics.includes(t)).length / want.length) * 1000) / 1000;
 }
 
+/** Mock of app_suggest_transfer (009): up to 3 courses sharing topics, not already passed or credited. */
+export function suggestTransfer(user: string, ext: Extraction, transfers: MockTransfer[]) {
+  const passed = new Set((TRANSCRIPTS[user] ?? []).filter(([, , g]) => !NOT_PASSED.has(g)).map(([c]) => c));
+  return Object.entries(COURSES)
+    .filter(([code]) => (COURSE_TOPICS[code] ?? []).some((t) => ext.topics_covered.includes(t)))
+    .filter(([code]) => !passed.has(code) && !transfers.some((t) => t.course_code === code))
+    .map(([code, c]) => ({ course_code: code, title: c.title, credits: c.credits, equivalency: equivalency(ext.topics_covered, code) }))
+    .sort((a, b) => b.equivalency - a.equivalency || a.course_code.localeCompare(b.course_code))
+    .slice(0, 3);
+}
+
 export function courseTitle(course: string): string {
   return COURSES[course]?.title ?? course;
 }

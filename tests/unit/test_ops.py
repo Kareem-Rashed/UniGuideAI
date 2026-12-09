@@ -181,7 +181,7 @@ def test_ledger_allows_under_budget():
 @pytest.mark.parametrize("row,reason", [
     ((Decimal("4.9999"), 0, 0), "ceiling"),
     ((Decimal("0"), 199_000, 0), "student_daily"),
-    ((Decimal("0"), 0, 39_000), "session"),
+    ((Decimal("0"), 0, 99_000), "session"),   # just under SESSION_TOKENS = 100_000
 ])
 def test_ledger_refuses_over_budget(row, reason):
     with pytest.raises(BudgetExceeded) as e:

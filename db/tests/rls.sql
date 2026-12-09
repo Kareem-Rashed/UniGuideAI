@@ -189,6 +189,10 @@ SELECT pg_temp.expect('seed: CSCE-3401 has 7 catalog topics',
 
 SET ROLE ingest_writer;
 SELECT set_config('app.current_student_id', '2026014', false);
+SELECT pg_temp.expect('suggest (009): CYB 220 ranks CSCE-3401 first at 86%',
+       (SELECT course_code || ':' || equivalency FROM app_suggest_transfer(:match_syllabus) LIMIT 1), 'CSCE-3401:0.857');
+SELECT pg_temp.expect('suggest (009): passed courses are never suggested',
+       (SELECT count(*)::text FROM app_suggest_transfer(:match_syllabus) WHERE course_code = 'CSCE-1101'), '0');
 SELECT pg_temp.expect('transfer case 2: NET 105 covers 2 of 7 (29%) -> petition',
        (SELECT split_part(r, ':', 2) || ':' || split_part(r, ':', 4)
           FROM (SELECT app_evaluate_transfer(:nomatch_syllabus, 'CSCE-3401') AS r) x), 'PETITION:0.286');
@@ -198,6 +202,14 @@ RESET ROLE;
 
 SET ROLE dispatch_rw;
 SELECT set_config('app.current_student_id', '2026014', false);
+SET ROLE ingest_writer;
+SELECT pg_temp.expect('suggest (009): a credited course drops out of the suggestions',
+       (SELECT count(*)::text FROM app_suggest_transfer(:match_syllabus) WHERE course_code = 'CSCE-3401'), '0');
+SELECT set_config('app.current_student_id', '2026002', false);
+SELECT pg_temp.expect('suggest (009): another student gets nothing for Malek''s syllabus',
+       (SELECT count(*)::text FROM app_suggest_transfer(:match_syllabus)), '0');
+SELECT set_config('app.current_student_id', '2026014', false);
+SET ROLE dispatch_rw;
 SELECT pg_temp.expect('transfer case 1: credit is on the record, decided by policy',
        (SELECT external_code || '/' || decided_by FROM transfer_credits WHERE course_code = 'CSCE-3401'), 'CYB 220/policy');
 SELECT pg_temp.expect('transfer case 1: no section was registered for CSCE-3401',
