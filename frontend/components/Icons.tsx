@@ -17,6 +17,7 @@ export const IconDatabase = () => <Svg><ellipse cx="12" cy="5.5" rx="7.5" ry="2.
 export const IconPower = () => <Svg><path d="M12 3v8" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></Svg>;
 export const IconList = () => <Svg><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></Svg>;
 export const IconLogout = () => <Svg size={16}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l-4-4 4-4M6 12h10" /></Svg>;
+export const IconClip = () => <Svg size={17}><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.9-8.9a3.3 3.3 0 0 1 4.7 4.7l-8.9 8.9a1.7 1.7 0 0 1-2.4-2.4l8.2-8.2" /></Svg>;
 export const IconSend = () => <Svg size={16}><path d="M5 12h13m0 0-5-5m5 5-5 5" /></Svg>;
 export const IconCheck = () => <Svg size={13}><path d="M5 12.5 10 17 19 7" /></Svg>;
 export const IconBlock = () => <Svg size={13}><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></Svg>;

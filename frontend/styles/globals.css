@@ -699,3 +699,39 @@ input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
 .result-card.ok > svg { color: var(--ok); }
 .result-card.petition > svg { color: var(--warn); }
 .result-card .meter { max-width: 260px; margin-top: 10px; }
+
+/* ---- syllabus upload card + transfer picker (components/Transfer.tsx), shared by chat and uploads */
+.upload-card { display: grid; gap: 12px; margin-bottom: 16px; }
+.upload-head { display: flex; align-items: center; gap: 10px; }
+.upload-head svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.upload-name { overflow-wrap: anywhere; font-size: 14px; }
+.upload-head .badge { margin-left: auto; }
+.upload-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; }
+.upload-fields div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.upload-fields dt { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.upload-fields dd { margin: 2px 0 0; font-weight: 600; font-size: 13.5px; }
+.upload-card .result-card { margin: 0; box-shadow: none; }
+.transfer-picker { display: grid; gap: 10px; }
+.picker-head { margin: 0; font-size: 13.5px; color: var(--fg-2); }
+.picker-options { display: grid; gap: 6px; }
+.picker-option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 10px; cursor: pointer; font-size: 13.5px; }
+.picker-option.on { border-color: var(--accent); background: var(--accent-soft); }
+.picker-option input[type="radio"] { flex: none; margin: 0; accent-color: var(--accent); }
+.picker-main { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.picker-meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.picker-meter .meter { width: 110px; margin: 0; }
+.picker-other { max-width: 180px; padding: 5px 8px; font-size: 13px; }
+.picker-note { font-size: 12px; flex: 1; min-width: 220px; align-self: center; }
+button.small { padding: 4px 10px; font-size: 12.5px; }
+/* chat */
+.turn.upload .upload-turn { flex: 1; max-width: 82%; }
+.turn.upload .upload-turn .kicker { margin-bottom: 6px; }
+.turn.upload .upload-card { margin: 0; }
+.file-bubble { display: flex; align-items: center; gap: 8px; }
+.file-bubble svg { flex: none; width: 16px; height: 16px; }
+.typing.parsing { display: flex; align-items: center; gap: 4px; }
+.typing.parsing em { font-style: normal; font-size: 12.5px; color: var(--muted); margin-left: 8px; }
+.composer-foot { gap: 8px; }
+.composer-foot .muted { flex: 1; }
+button.attach { padding: 6px 8px; border-radius: 10px; }

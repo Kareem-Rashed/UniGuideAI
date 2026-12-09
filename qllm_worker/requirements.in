@@ -8,4 +8,5 @@ uvicorn==0.32.0           # SC-19
 # torch 2.15.0 CPU-only (SF-09; admission-log 2026-12-07). Official PyTorch CPU index, pinned as direct
 # wheel URLs (one per platform) so no other package can be resolved from that index. Hashes come from the lock.
 torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'
 torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-win_amd64.whl ; sys_platform == 'win32'

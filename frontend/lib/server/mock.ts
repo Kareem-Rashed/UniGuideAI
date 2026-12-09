@@ -8,7 +8,7 @@ import type {
   AdvisorPetition, AuditRow, CatalogRequest, ChatReply, KillSwitchState, PetitionItem, ToolEvent, UploadItem,
 } from "../api-types";
 import type { BackendReply, LoginResult } from "./backend";
-import { evaluateTransfer, mockRecord, TOPIC_LABELS, type Extraction, type MockTransfer } from "./mock-record";
+import { evaluateTransfer, mockRecord, suggestTransfer, TOPIC_LABELS, type Extraction, type MockTransfer } from "./mock-record";
 
 const USERS: Record<string, Omit<LoginResult, "jwt">> = {
   malek: { role: "student", user: "Malek (2026014)" },
@@ -287,13 +287,22 @@ export function mockCall(method: "GET" | "POST", path: string, jwt: string, body
     const bytes = Buffer.from(String(b.content_b64), "base64");
     const isPdf = bytes.subarray(0, 4).toString("latin1") === "%PDF";
     const extraction = isPdf ? mockExtract(bytes) : null;
-    const item: UploadItem = { upload_id: seq.upload++, filename: String(b.filename), created_at: now(),
+    const item: UploadItem = { upload_id: String(seq.upload++), filename: String(b.filename), created_at: now(),
       status: isPdf && bytes.length <= 2 * 1024 * 1024 ? "parsed" : "failed", extraction, transfer: null };
-    if (extraction) syllabi[item.upload_id] = extraction;
+    if (extraction) syllabi[Number(item.upload_id)] = extraction;
     const course = typeof b.target_course === "string" ? b.target_course : null;
     if (extraction && course) item.transfer = mockTransfer(username, me.user, extraction, course);
+    else if (extraction) item.suggestions = suggestTransfer(username, extraction, transfers[username] ?? []);
     (uploads[username] ??= []).unshift(item);
     return ok(item, 201);
+  }
+  if (method === "POST" && (m = path.match(/^\/v1\/uploads\/([0-9]{1,10})\/transfer$/))) {
+    const item = (uploads[username] ?? []).find((u) => u.upload_id === m![1]);
+    const ext = item && syllabi[Number(item.upload_id)];
+    if (!item || !ext) return err("E_NOT_FOUND", 404);
+    item.transfer = mockTransfer(username, me.user, ext, String(b.course_code));
+    item.suggestions = null;
+    return ok(item.transfer);
   }
   if (key === "GET /v1/petitions") {
     const items: PetitionItem[] = petitions.filter((p) => p.owner === username)
