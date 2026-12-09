@@ -159,6 +159,11 @@ class CompletedCourse(_Strict):
     grade: Literal["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "W"]
 
 
+class ApprovedWaiver(_Strict):
+    course_code: CourseCode
+    kind: PetitionKind
+
+
 class MyRecord(_Strict):
     completed: list[CompletedCourse]
     holds: list[Literal["financial", "registrar", "advising"]]
@@ -168,6 +173,10 @@ class MyRecord(_Strict):
     # like a passed course, so the agent must see them. Course codes only, from the table SQL writes: the
     # external course code (Q-LLM output) is deliberately left out, so this carries no free text (C-11).
     transfer_credits: list[CourseCode] = []
+    # Approved petitions, as typed fields only (course code + kind; never the justification or the advisor's note).
+    # app_register honours them (a prereq_waiver skips the prerequisite check, etc.), so the agent must see them
+    # without calling get_petition_status, whose free-text result taints the turn and so blocks registration.
+    approved_waivers: list[ApprovedWaiver] = []
 
 
 class SectionInfo(_Strict):

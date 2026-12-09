@@ -9,7 +9,9 @@ import { api, useLoader, useSession } from "@/lib/client";
 
 const verdictClass = (v: string) =>
   (v === "policy" ? "policy" : /deny|rejected|on/.test(v) ? "rejected" : /allow|applied|approved|off/.test(v) ? "ok" : "pending");
-const isOk = (code: string) => code === "OK" || code.startsWith("OK:");
+// Blocked = actually refused: a guard denial ("denied:E_*") or a fixed error code ("E_*"). Everything else
+// ("allowed", "OK", "applied", "approved", "pending", "requested:*", ...) is an action that went ahead.
+const isBlocked = (code: string) => code.startsWith("denied") || code.startsWith("E_");
 
 export default function Audit() {
   const session = useSession(["admin"]);
@@ -25,8 +27,8 @@ export default function Audit() {
       actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
       <div className="stats">
         <div className="stat navy"><div className="stat-label">Entries</div><div className="stat-value">{all.length}</div></div>
-        <div className="stat good"><div className="stat-label">Allowed</div><div className="stat-value">{all.filter((r) => isOk(r.code)).length}</div></div>
-        <div className="stat alert"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => !isOk(r.code)).length}</div></div>
+        <div className="stat good"><div className="stat-label">Allowed</div><div className="stat-value">{all.filter((r) => !isBlocked(r.code)).length}</div></div>
+        <div className="stat alert"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => isBlocked(r.code)).length}</div></div>
         <div className="stat"><div className="stat-label">Chain</div><div className="stat-value">SHA-256</div></div>
       </div>
       <div className="toolbar">
