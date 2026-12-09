@@ -27,7 +27,7 @@ from ..contracts.errors import OK, ErrorCode
 from ..contracts.tools import (MAX_FREE_TEXT, TOOLS, ApprovedWaiver, CheckSectionArgs, CompletedCourse, DropSectionArgs,
                                MyRecord, NotificationSent, PetitionCreated, PetitionItem, PetitionList,
                                RegisterSectionArgs, SectionChanged, SectionInfo, SendNotificationArgs,
-                               PetitionKind, PetitionListedKind, SubmitPetitionArgs, ToolResult, parse_args)
+                               PetitionKind, PetitionListedKind, SubmitPetitionArgs, TemplateId, ToolResult, parse_args)
 from ..security import mcp_cap
 from ..security.tokens import TokenRejected, verify_capability
 from . import killswitch
@@ -154,23 +154,46 @@ class Dispatcher:
             (raw,) = conn.execute(sql, params).fetchone()
         return raw
 
+    def _auto_notify(self, sid: str, template: TemplateId, ref: str) -> bool:
+        """Confirmation email for an action that just succeeded, sent by dispatch itself (not a model choice):
+        fixed template, the reference of the action just taken, recipient looked up by mail-mcp from D4 with a
+        one-use HMAC capability (C-13). Best effort: a failed email never undoes the action. Audited either way."""
+        try:
+            cap, _ = mcp_cap.mint(template_id=template, reference_id=ref, student_id=sid)
+            status = self.mail.send(template_id=template.value, reference_id=ref, capability=cap)
+        except Exception:
+            log.exception("automatic %s email failed", template.value)
+            status = ErrorCode.E_UPSTREAM.value
+        code = status if status == OK else _code(status)
+        try:
+            self._audit(AuditEvent(phase="policy", user_id=sid, tool="send_notification",
+                                   arguments={"template_id": template.value, "reference_id": ref, "automatic": True},
+                                   verdict=code))
+        except AuditUnavailable:
+            log.critical("automatic email audit row lost for %s %s", template.value, ref)
+        return code == OK
+
     def _t_register_section(self, sid: str, args: RegisterSectionArgs) -> ToolResult:
         code = _code(self._rule(sid, "SELECT app_register(%s)", (args.section_id,)))
         if code != OK:
             return ToolResult(tool="register_section", code=code)
-        return ToolResult(tool="register_section", code=OK, data=SectionChanged(section_id=args.section_id))
+        sent = self._auto_notify(sid, TemplateId.enrollment_confirmed, args.section_id)
+        return ToolResult(tool="register_section", code=OK, data=SectionChanged(section_id=args.section_id, notified=sent))
 
     def _t_drop_section(self, sid: str, args: DropSectionArgs) -> ToolResult:
         code = _code(self._rule(sid, "SELECT app_drop(%s)", (args.section_id,)))
         if code != OK:
             return ToolResult(tool="drop_section", code=code)
-        return ToolResult(tool="drop_section", code=OK, data=SectionChanged(section_id=args.section_id))
+        sent = self._auto_notify(sid, TemplateId.drop_confirmed, args.section_id)
+        return ToolResult(tool="drop_section", code=OK, data=SectionChanged(section_id=args.section_id, notified=sent))
 
     def _t_submit_petition(self, sid: str, args: SubmitPetitionArgs) -> ToolResult:
         raw = self._rule(sid, "SELECT app_submit_petition(%s, %s, %s)",
                          (args.course_code, args.kind.value, args.justification))
         if raw.startswith("OK:") and raw[3:].isdigit():
-            return ToolResult(tool="submit_petition", code=OK, data=PetitionCreated(petition_id=int(raw[3:])))
+            pid = int(raw[3:])
+            sent = self._auto_notify(sid, TemplateId.petition_submitted, f"P{pid}")
+            return ToolResult(tool="submit_petition", code=OK, data=PetitionCreated(petition_id=pid, notified=sent))
         return ToolResult(tool="submit_petition", code=_code(raw))
 
     def _t_get_petition_status(self, sid: str, args) -> ToolResult:

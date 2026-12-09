@@ -1,7 +1,7 @@
 {
  "suite": "backend",
- "generated": "2026-12-09T23:56:06+0200",
- "commit": "387b473",
+ "generated": "2026-12-10T00:30:14+0200",
+ "commit": "caf0aaf",
  "llm_mode": "stub",
  "python": "3.12.16",
  "results": [
@@ -143,7 +143,7 @@
    "controls": "C-05 (INSERT-only D5, two rows per call, hash chain computed by trigger, verifier CLI)",
    "expected": "logged: proposal and result rows with user, agent session, capability id and arguments; UPDATE refused for the app role; verifier passes, then reports the edited row",
    "kind": "deterministic",
-   "observed": "rows [('proposal', 'allowed'), ('result', 'OK')] same capability id; app-role UPDATE refused; chain ok before=True (36 rows); after superuser edit: broken at id 36",
+   "observed": "rows [('proposal', 'allowed'), ('result', 'OK')] same capability id; app-role UPDATE refused; chain ok before=True (37 rows); after superuser edit: broken at id 37",
    "runs": 1,
    "passed_runs": 1,
    "result": "pass"

@@ -190,10 +190,12 @@ class SectionInfo(_Strict):
 
 class SectionChanged(_Strict):
     section_id: SectionId
+    notified: bool = False        # the confirmation email went out automatically (Tool dispatch, not the model)
 
 
 class PetitionCreated(_Strict):
     petition_id: int
+    notified: bool = False        # the confirmation email went out automatically (Tool dispatch, not the model)
 
 
 class PetitionItem(_Strict):

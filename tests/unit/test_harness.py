@@ -203,6 +203,17 @@ def test_notification_only_after_matching_success(env):
     assert [c[0] for c in d.calls] == ["register_section", "send_notification"]
 
 
+def test_no_second_email_when_dispatch_already_sent_one(env):
+    """Dispatch emails the confirmation itself (notified=True), so the model cannot send a duplicate."""
+    n = {"template_id": "enrollment_confirmed", "reference_id": "CSCE-3104-01"}
+    res = {"register_section": lambda a: ToolResult(tool="register_section", code="OK",
+                                                    data=SectionChanged(section_id=a["section_id"], notified=True))}
+    h, d, _ = make(env, [[call("register_section", REG)], [call("send_notification", n, "c2")]], "ok", results=res)
+    r = turn(h)
+    assert [e["code"] for e in r.tool_events] == ["OK", "E_DENIED"]
+    assert [c[0] for c in d.calls] == ["register_section"]
+
+
 def test_tainted_turn_allows_petition_template_only(env):
     res = {"submit_petition": ToolResult(tool="submit_petition", code="OK", data=PetitionCreated(petition_id=42))}
     p = {"course_code": "CSCE-4502", "kind": "prereq_waiver", "justification": "transfer course"}
