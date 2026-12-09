@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "portal-mock",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "process.chdir('frontend');const cp=require('child_process');const next=require.resolve('next/dist/bin/next',{paths:['.']});const b=cp.spawnSync(process.execPath,[next,'build'],{stdio:'inherit'});if(b.status)process.exit(b.status);process.env.BACKEND_MODE='mock';process.env.SESSION_SECRET=require('crypto').randomBytes(32).toString('hex');cp.spawn(process.execPath,[next,'start','-p','3000','-H','127.0.0.1'],{stdio:'inherit'}).on('exit',c=>process.exit(c))"
+      ],
+      "port": 3000
+    }
+  ]
+}
