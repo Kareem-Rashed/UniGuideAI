@@ -662,3 +662,16 @@ code.untrusted { display: block; margin: 0; padding: 4px 8px; font-size: 12px; b
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 .rule-head { margin: 56px 0 18px; }
+
+/* ---- student record page: tabs and filters */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 14px; margin-bottom: -1px; font: 600 13.5px var(--font); color: var(--muted); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.tab:hover { color: var(--fg); }
+.tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+.tab .count { font: 600 11px var(--mono); padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--fg-2); }
+.tab.on .count { background: var(--accent-soft); color: var(--accent); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.filters input { flex: 1 1 240px; }
+.hint { margin: 0 0 12px; font-size: 13px; }
+.stat-value .of { font: 500 14px var(--font); color: var(--muted); }
+td .badge { margin-right: 6px; }

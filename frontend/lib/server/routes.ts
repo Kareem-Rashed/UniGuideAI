@@ -29,6 +29,7 @@ export const ROUTES: readonly Route[] = [
   { method: "POST", pattern: /^uploads$/, roles: ["student"], backend: () => "/v1/uploads",
     validate: (b) => isObj(b) && str(b.filename, 200) && str(b.content_b64, MAX_UPLOAD_B64) },
   { method: "GET", pattern: /^petitions$/, roles: ["student"], backend: () => "/v1/petitions" },
+  { method: "GET", pattern: /^record$/, roles: ["student"], backend: () => "/v1/record" },
 
   // advisor (R10: the only place a petition is decided; POST + CSRF + advisor JWT)
   { method: "GET", pattern: /^advisor\/petitions$/, roles: ["advisor"], backend: () => "/v1/advisor/petitions" },

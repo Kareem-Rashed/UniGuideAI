@@ -5,13 +5,14 @@ import type { ReactNode } from "react";
 import type { SessionInfo } from "@/lib/api-types";
 import { api } from "@/lib/client";
 import {
-  IconChat, IconDatabase, IconInbox, IconList, IconLogout, IconPower, IconUpload, LogoMark,
+  IconBook, IconChat, IconDatabase, IconInbox, IconList, IconLogout, IconPower, IconUpload, LogoMark,
 } from "./Icons";
 import ThemeToggle from "./ThemeToggle";
 
 const NAV: Record<SessionInfo["role"], { href: string; label: string; icon: ReactNode }[]> = {
   student: [
     { href: "/chat", label: "Assistant", icon: <IconChat /> },
+    { href: "/record", label: "My record", icon: <IconBook /> },
     { href: "/uploads", label: "Syllabus uploads", icon: <IconUpload /> },
     { href: "/petitions", label: "My petitions", icon: <IconInbox /> },
   ],
