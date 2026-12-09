@@ -169,3 +169,41 @@ SELECT pg_temp.expect('2026494: full section -> E_SEATS', app_register('CSCE-310
 SELECT set_config('app.current_student_id', '2026495', false);
 SELECT pg_temp.expect('2026495: approved prereq waiver -> OK', app_register('CSCE-4502-01'), 'OK');
 RESET ROLE;
+
+-- ---------- transfer credit on seeded data (008): Malek uploads two syllabi for CSCE-3401
+-- CSCE-3401 Introduction to Computer Security covers 7 topics (T001-T006, T010). The topic IDs below are what the
+-- parser should extract from docs/demo/transfer-nomatch-CSCE-3401.pdf and transfer-match-CSCE-3401.pdf.
+INSERT INTO uploads (owner_student_id, filename, status) VALUES ('2026014', 'transfer-nomatch-CSCE-3401.pdf', 'parsed')
+RETURNING upload_id AS nomatch_upload \gset
+INSERT INTO syllabi (upload_id, owner_student_id, course_code, credit_hours, topics_covered, match_confidence)
+VALUES (:'nomatch_upload', '2026014', 'NET 105', 3, ARRAY['T001','T005','T007','T020','T035'], 0.9)
+RETURNING syllabus_id AS nomatch_syllabus \gset
+INSERT INTO uploads (owner_student_id, filename, status) VALUES ('2026014', 'transfer-match-CSCE-3401.pdf', 'parsed')
+RETURNING upload_id AS match_upload \gset
+INSERT INTO syllabi (upload_id, owner_student_id, course_code, credit_hours, topics_covered, match_confidence)
+VALUES (:'match_upload', '2026014', 'CYB 220', 3, ARRAY['T001','T002','T003','T004','T005','T006'], 0.9)
+RETURNING syllabus_id AS match_syllabus \gset
+
+SELECT pg_temp.expect('seed: CSCE-3401 has 7 catalog topics',
+       (SELECT count(*)::text FROM course_topics WHERE course_code = 'CSCE-3401'), '7');
+
+SET ROLE ingest_writer;
+SELECT set_config('app.current_student_id', '2026014', false);
+SELECT pg_temp.expect('transfer case 2: NET 105 covers 2 of 7 (29%) -> petition',
+       (SELECT split_part(r, ':', 2) || ':' || split_part(r, ':', 4)
+          FROM (SELECT app_evaluate_transfer(:nomatch_syllabus, 'CSCE-3401') AS r) x), 'PETITION:0.286');
+SELECT pg_temp.expect('transfer case 1: CYB 220 covers 6 of 7 (86%) -> credited',
+       app_evaluate_transfer(:match_syllabus, 'CSCE-3401'), 'OK:CREDITED:0.857');
+RESET ROLE;
+
+SET ROLE dispatch_rw;
+SELECT set_config('app.current_student_id', '2026014', false);
+SELECT pg_temp.expect('transfer case 1: credit is on the record, decided by policy',
+       (SELECT external_code || '/' || decided_by FROM transfer_credits WHERE course_code = 'CSCE-3401'), 'CYB 220/policy');
+SELECT pg_temp.expect('transfer case 1: no section was registered for CSCE-3401',
+       (SELECT count(*)::text FROM enrollments WHERE section_id LIKE 'CSCE-3401-%'), '0');
+SELECT pg_temp.expect('transfer case 2: one open petition with the comparison details',
+       (SELECT count(*)::text FROM petitions WHERE kind = 'transfer_credit' AND status = 'open'
+           AND justification LIKE '%NET 105%' AND justification LIKE '%29%%' AND justification LIKE '%Missing: %'), '1');
+SELECT pg_temp.expect('transfer credit unlocks Malek''s CSCE-4502 prerequisite', app_register('CSCE-4502-01'), 'OK');
+RESET ROLE;
