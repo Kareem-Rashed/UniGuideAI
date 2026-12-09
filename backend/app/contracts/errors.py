@@ -27,6 +27,7 @@ class ErrorCode(StrEnum):
     E_HOLD = "E_HOLD"
     E_ALREADY_ENROLLED = "E_ALREADY_ENROLLED"
     E_NOT_ENROLLED = "E_NOT_ENROLLED"
+    E_ALREADY_CREDITED = "E_ALREADY_CREDITED"  # transfer credit asked for a course already passed or credited
     # petitions (C-02)
     E_PETITION_CAP = "E_PETITION_CAP"      # > 3 open
     E_PETITION_RATE = "E_PETITION_RATE"    # > 5 per day

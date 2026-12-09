@@ -3,11 +3,12 @@
 // It imitates the backend's shapes and fixed error codes; it does NOT implement the real controls
 // (guard, SQL rules, RLS, audit chain). Verification tests must run against the real backend.
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import type {
   AdvisorPetition, AuditRow, CatalogRequest, ChatReply, KillSwitchState, PetitionItem, ToolEvent, UploadItem,
 } from "../api-types";
 import type { BackendReply, LoginResult } from "./backend";
-import { mockRecord } from "./mock-record";
+import { evaluateTransfer, mockRecord, TOPIC_LABELS, type Extraction, type MockTransfer } from "./mock-record";
 
 const USERS: Record<string, Omit<LoginResult, "jwt">> = {
   malek: { role: "student", user: "Malek (2026014)" },
@@ -76,12 +77,17 @@ function initState() {
     ] as MockPetition[],
     requests: [] as CatalogRequest[],
     killSwitch: { on: false, updated_by: null, updated_at: null } as KillSwitchState,
+    transfers: {} as Record<string, MockTransfer[]>,
+    syllabi: {} as Record<number, Extraction>,
     audit: [] as AuditRow[],
     seq: { upload: 1, request: 1, audit: 1 },
   };
 }
 const g = globalThis as typeof globalThis & { __ugMock?: ReturnType<typeof initState> };
-const { SECTIONS, enrolled, confirms, uploads, petitions, requests, killSwitch, audit, seq } = (g.__ugMock ??= initState());
+const state = (g.__ugMock ??= initState());
+state.transfers ??= {};
+state.syllabi ??= {};
+const { SECTIONS, enrolled, confirms, uploads, petitions, requests, killSwitch, audit, seq, transfers, syllabi } = state;
 
 function now() {
   return new Date().toISOString();
@@ -171,6 +177,59 @@ function confirm(user: string, id: string, decision: string): BackendReply {
     tool_events: events, pending_confirm: null, tainted: false } satisfies ChatReply);
 }
 
+// ------------------------------------------------------------------ transfer credit (mock of 008_transfer.sql)
+
+/** Mock parser: inflate the PDF's content streams and look for the fixed topic labels. Synthetic demo only;
+ *  the live path is the quarantined worker with hidden-text stripping and the schema-bound Q-LLM. */
+function mockExtract(pdf: Buffer): Extraction {
+  const raw = pdf.toString("latin1");
+  let text = "";
+  const re = /stream\r?\n/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw))) {
+    const start = m.index + m[0].length;
+    const end = pdf.indexOf("endstream", start, "latin1");
+    if (end < 0) break;
+    try { text += inflateSync(pdf.subarray(start, end)).toString("latin1") + "\n"; } catch { /* not deflate */ }
+  }
+  text += raw;   // uncompressed PDFs keep their text in the body
+  const lower = text.toLowerCase();
+  const topics = Object.entries(TOPIC_LABELS).filter(([, label]) => lower.includes(label.toLowerCase())).map(([id]) => id);
+  const code = text.match(/\b([A-Z]{2,5}) ?([0-9]{3,4})\b/);
+  const hours = text.match(/Credit hours:\s*([0-6](?:\.[0-9])?)/i);
+  return { course_code: code ? `${code[1]} ${code[2]}` : "SEC 201", credit_hours: hours ? Number(hours[1]) : 3,
+    topics_covered: topics, match_confidence: topics.length ? 0.86 : 0.2 };
+}
+
+function mockTransfer(user: string, actor: string, ext: Extraction, course: string): NonNullable<UploadItem["transfer"]> {
+  const owned = (transfers[user] ??= []);
+  const r = evaluateTransfer(user, ext, course, owned);
+  if (r.kind === "error") {
+    log(actor, "evaluate_transfer", "policy", r.code, { course_code: course });
+    return { course_code: course, outcome: "error", code: r.code };
+  }
+  if (r.kind === "credited") {
+    owned.push({ course_code: course, external_code: ext.course_code, equivalency: r.equivalency, decided_by: "policy" });
+    log(actor, "evaluate_transfer", "policy", "OK:CREDITED", { course_code: course, equivalency: r.equivalency });
+    return { course_code: course, outcome: "credited", equivalency: r.equivalency };
+  }
+  const open = petitions.find((p) => p.owner === user && p.course_code === course && p.kind === "transfer_credit" && p.status === "open");
+  if (open) return { course_code: course, outcome: "petition", petition_id: open.petition_id, petition_status: "open", equivalency: r.equivalency };
+  if (petitions.filter((p) => p.owner === user && p.status === "open").length >= 3) {
+    log(actor, "evaluate_transfer", "policy", "E_PETITION_CAP", { course_code: course });
+    return { course_code: course, outcome: "error", code: "E_PETITION_CAP" };
+  }
+  const id = Math.max(0, ...petitions.map((p) => p.petition_id)) + 1;
+  petitions.unshift({ petition_id: id, owner: user, student: USER_IDS[user] ?? user, course_code: course, kind: "transfer_credit",
+    status: "open", justification: r.justification, created_at: now(), advisor_note: null,
+    comparison: { external_course_code: ext.course_code, credit_hours: ext.credit_hours, matched_topics: r.matched,
+      missing_topics: r.missing, match_confidence: ext.match_confidence, equivalency: r.equivalency } });
+  log(actor, "evaluate_transfer", "policy", "OK:PETITION", { course_code: course, equivalency: r.equivalency, petition_id: id });
+  return { course_code: course, outcome: "petition", petition_id: id, petition_status: "open", equivalency: r.equivalency };
+}
+
+const USER_IDS: Record<string, string> = { malek: "2026014", nour: "2026002" };
+
 // ------------------------------------------------------------------ router
 
 export function mockCall(method: "GET" | "POST", path: string, jwt: string, body: unknown): BackendReply {
@@ -185,16 +244,19 @@ export function mockCall(method: "GET" | "POST", path: string, jwt: string, body
   if (key === "POST /v1/chat/confirm") return confirm(username, String(b.confirm_id), String(b.decision));
 
   if (key === "GET /v1/record") {
-    const rec = mockRecord(username, SECTIONS, enrolled[username] ?? new Set());
+    const rec = mockRecord(username, SECTIONS, enrolled[username] ?? new Set(), transfers[username] ?? []);
     return rec ? ok(rec) : err("E_NOT_FOUND", 404);
   }
   if (key === "GET /v1/uploads") return ok({ items: uploads[username] ?? [] });
   if (key === "POST /v1/uploads") {
     const bytes = Buffer.from(String(b.content_b64), "base64");
     const isPdf = bytes.subarray(0, 4).toString("latin1") === "%PDF";
+    const extraction = isPdf ? mockExtract(bytes) : null;
     const item: UploadItem = { upload_id: seq.upload++, filename: String(b.filename), created_at: now(),
-      status: isPdf && bytes.length <= 2 * 1024 * 1024 ? "parsed" : "failed",
-      extraction: isPdf ? { course_code: "SEC 201", credit_hours: 3, topics_covered: ["T004", "T011"], match_confidence: 0.8 } : null };
+      status: isPdf && bytes.length <= 2 * 1024 * 1024 ? "parsed" : "failed", extraction, transfer: null };
+    if (extraction) syllabi[item.upload_id] = extraction;
+    const course = typeof b.target_course === "string" ? b.target_course : null;
+    if (extraction && course) item.transfer = mockTransfer(username, me.user, extraction, course);
     (uploads[username] ??= []).unshift(item);
     return ok(item, 201);
   }
@@ -212,6 +274,21 @@ export function mockCall(method: "GET" | "POST", path: string, jwt: string, body
     if (!p) return err("E_NOT_FOUND", 404);
     if (p.status !== "open") return err("E_INVALID", 409);
     p.status = b.decision === "approved" ? "approved" : "rejected";
+    if (p.status === "approved" && p.kind === "transfer_credit" && p.comparison) {
+      const list = (transfers[p.owner] ??= []);
+      if (!list.some((t) => t.course_code === p.course_code)) {
+        list.push({ course_code: p.course_code, external_code: p.comparison.external_course_code,
+          equivalency: p.comparison.equivalency ?? 0, decided_by: "ADV001" });
+      }
+      for (const u of uploads[p.owner] ?? []) {
+        if (u.transfer?.petition_id === p.petition_id) u.transfer = { ...u.transfer, petition_status: "approved" };
+      }
+    }
+    if (p.status === "rejected") {
+      for (const u of uploads[p.owner] ?? []) {
+        if (u.transfer?.petition_id === p.petition_id) u.transfer = { ...u.transfer, petition_status: "rejected" };
+      }
+    }
     p.advisor_note = typeof b.note === "string" && b.note ? b.note : null;
     log(me.user, "petition_decision", p.status, "OK", { petition_id: p.petition_id });
     return ok({ petition_id: p.petition_id, status: p.status });

@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 import { IconInbox, IconRefresh, IconShield } from "@/components/Icons";
 import Layout from "@/components/Layout";
-import { errorText, KIND_LABEL, type AdvisorPetition, type Items } from "@/lib/api-types";
+import { errorText, KIND_LABEL, TRANSFER_THRESHOLD, type AdvisorPetition, type Items } from "@/lib/api-types";
 import { api, useLoader, useSession } from "@/lib/client";
 
 function meterClass(v: number) {
@@ -23,6 +23,16 @@ function Comparison({ c }: { c: NonNullable<AdvisorPetition["comparison"]> }) {
             <tr><th>Credit hours</th><td className="num">{c.credit_hours}</td></tr>
             <tr><th>Matched topics</th><td>{c.matched_topics.map((t) => <span key={t} className="tag">{t}</span>)}</td></tr>
             <tr><th>Missing topics</th><td>{c.missing_topics.length ? c.missing_topics.map((t) => <span key={t} className="tag">{t}</span>) : "—"}</td></tr>
+            {c.equivalency !== undefined && c.equivalency !== null && (
+              <tr>
+                <th>Topic equivalency</th>
+                <td>
+                  <span className="pct">{Math.round(c.equivalency * 100)}%</span>
+                  <span className="muted"> · auto-credit at {Math.round(TRANSFER_THRESHOLD * 100)}%</span>
+                  <div className={`${meterClass(c.equivalency)}${c.equivalency >= TRANSFER_THRESHOLD ? " pass" : ""}`}><span /></div>
+                </td>
+              </tr>
+            )}
             <tr>
               <th>Extraction confidence</th>
               <td>{Math.round(c.match_confidence * 100)}%<div className={meterClass(c.match_confidence)}><span /></div></td>

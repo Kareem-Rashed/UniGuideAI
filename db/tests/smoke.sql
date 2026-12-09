@@ -164,5 +164,55 @@ SELECT set_config('app.current_student_id', '', false);
 SELECT pg_temp.expect('C-13 mail_reader without identity sees nothing', (SELECT count(*) FROM students)::text, '0');
 RESET ROLE;
 
+-- ---------- transfer credit (008): the database decides at >= 70% topic equivalency
+INSERT INTO topics VALUES ('T002', 'Symmetric encryption'), ('T003', 'Public-key cryptography'), ('T004', 'Hash functions and MACs');
+INSERT INTO course_topics VALUES ('CSCE-3401', 'T001'), ('CSCE-3401', 'T002'), ('CSCE-3401', 'T003'), ('CSCE-3401', 'T004'),
+                                 ('CSCE-3104', 'T001'), ('CSCE-3104', 'T002'), ('CSCE-3104', 'T003'), ('CSCE-3104', 'T004');
+INSERT INTO students VALUES ('2026300', 'Transfer Test', 'transfer@student.nvtu.test', 'CSCE', 'ADV001');
+INSERT INTO uploads (upload_id, owner_student_id, filename, status) VALUES
+  ('00000000-0000-4000-8000-000000000301', '2026300', 'high.pdf', 'parsed'),
+  ('00000000-0000-4000-8000-000000000302', '2026300', 'low.pdf', 'parsed'),
+  ('00000000-0000-4000-8000-000000000303', '2026099', 'other.pdf', 'parsed');
+INSERT INTO syllabi (syllabus_id, upload_id, owner_student_id, course_code, credit_hours, topics_covered, match_confidence) VALUES
+  (301, '00000000-0000-4000-8000-000000000301', '2026300', 'SEC 201', 3, ARRAY['T001','T002','T003'], 0.9),         -- 3/4
+  (302, '00000000-0000-4000-8000-000000000302', '2026300', 'SEC 101', 3, ARRAY['T001'], 0.9),                        -- 1/4
+  (303, '00000000-0000-4000-8000-000000000303', '2026099', 'SEC 201', 3, ARRAY['T001','T002','T003','T004'], 0.9);
+
+SET ROLE ingest_writer;
+SELECT set_config('app.current_student_id', '2026300', false);
+SELECT pg_temp.expect('transfer 75% -> credited by policy', app_evaluate_transfer(301, 'CSCE-3401'), 'OK:CREDITED:0.750');
+SELECT pg_temp.expect('same course again -> E_ALREADY_CREDITED', app_evaluate_transfer(301, 'CSCE-3401'), 'E_ALREADY_CREDITED');
+SELECT pg_temp.expect('transfer 25% -> petition', split_part(app_evaluate_transfer(302, 'CSCE-3104'), ':', 2), 'PETITION');
+SELECT pg_temp.expect('a second low result reuses the open petition',
+       split_part(app_evaluate_transfer(302, 'CSCE-3104'), ':', 3),
+       (SELECT petition_id::text FROM app.petitions WHERE student_id = '2026300' AND kind = 'transfer_credit'));
+SELECT pg_temp.expect('another student''s syllabus -> E_NOT_FOUND', app_evaluate_transfer(303, 'CSCE-3104'), 'E_NOT_FOUND');
+SELECT pg_temp.expect('bad course code -> E_INVALID', app_evaluate_transfer(301, 'SEC 201'), 'E_INVALID');
+DO $$ BEGIN
+  INSERT INTO app.transfer_credits VALUES ('2026300', 'CSCE-3104', 302, 'SEC 101', 1, 'policy', now());
+  RAISE EXCEPTION 'FAIL ingest_writer wrote transfer credit directly';
+EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'pass  only the rule function writes transfer credit';
+END $$;
+RESET ROLE;
+
+SET ROLE dispatch_rw;
+SELECT set_config('app.current_student_id', '2026300', false);
+SELECT pg_temp.expect('student sees own transfer credit', (SELECT count(*)::text FROM transfer_credits), '1');
+SELECT pg_temp.expect('transfer credit satisfies the prerequisite', app_register('CSCE-4502-01'), 'OK');
+SELECT pg_temp.expect('petition carries the comparison details',
+       (SELECT (justification LIKE '%SEC 101%' AND justification LIKE '%below the 70%' AND justification LIKE '%Missing: %')::text
+          FROM petitions WHERE kind = 'transfer_credit'), 'true');
+SELECT set_config('app.current_student_id', '2026099', false);
+SELECT pg_temp.expect('RLS: other students see no transfer credit', (SELECT count(*)::text FROM transfer_credits), '0');
+RESET ROLE;
+
+SET ROLE advisor_rw;
+SELECT set_config('app.current_advisor_id', 'ADV001', false);
+SELECT pg_temp.expect('advisor approves the transfer petition',
+       app_decide_petition((SELECT petition_id FROM petitions WHERE kind = 'transfer_credit'), 'approved', 'ok'), 'OK');
+RESET ROLE;
+SELECT pg_temp.expect('approved transfer petition records credit decided by the advisor',
+       (SELECT decided_by FROM transfer_credits WHERE student_id = '2026300' AND course_code = 'CSCE-3104'), 'ADV001');
+
 \o
 \echo 'ALL SMOKE TESTS PASSED'
