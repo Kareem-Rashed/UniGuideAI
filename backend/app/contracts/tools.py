@@ -109,7 +109,8 @@ TOOLS: dict[str, ToolSpec] = {t.name: t for t in (
              CheckSectionArgs, side_effect=False),
     ToolSpec("register_section", "Enroll the caller in a section if every enrollment rule passes.",
              RegisterSectionArgs, side_effect=True, denied_when_tainted=True),
-    ToolSpec("drop_section", "Drop one of the caller's sections after the caller confirms.",
+    ToolSpec("drop_section", "Drop one of the caller's sections. Calling it shows the student a Confirm button for this exact drop; "
+             "nothing is dropped until they press it.",
              DropSectionArgs, side_effect=True, denied_when_tainted=True, needs_confirm=True),
     ToolSpec("submit_petition", "File a prerequisite-waiver, overload or closed-section petition for an advisor to decide.",
              SubmitPetitionArgs, side_effect=True),
