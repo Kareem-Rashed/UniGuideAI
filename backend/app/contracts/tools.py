@@ -152,6 +152,10 @@ class MyRecord(_Strict):
     holds: list[Literal["financial", "registrar", "advising"]]
     enrolled: list[SectionId]
     credits: int
+    # NVTU courses credited by transfer (migration 008). They satisfy prerequisites in app_register exactly
+    # like a passed course, so the agent must see them. Course codes only, from the table SQL writes: the
+    # external course code (Q-LLM output) is deliberately left out, so this carries no free text (C-11).
+    transfer_credits: list[CourseCode] = []
 
 
 class SectionInfo(_Strict):
