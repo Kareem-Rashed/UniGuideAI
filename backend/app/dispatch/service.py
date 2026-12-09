@@ -125,9 +125,12 @@ class Dispatcher:
             enrolled = conn.execute(
                 "SELECT e.section_id, c.credits FROM enrollments e JOIN sections s USING (section_id) "
                 "JOIN courses c USING (course_code) ORDER BY e.section_id").fetchall()
+            transferred = conn.execute(   # RLS own_transfer: the caller's rows only
+                "SELECT course_code FROM transfer_credits ORDER BY course_code").fetchall()
         data = MyRecord(completed=[CompletedCourse(course_code=c, grade=g) for c, g in completed],
                         holds=[h for (h,) in holds], enrolled=[s for s, _ in enrolled],
-                        credits=int(sum(cr for _, cr in enrolled)))
+                        credits=int(sum(cr for _, cr in enrolled)),
+                        transfer_credits=[c for (c,) in transferred])
         return ToolResult(tool="get_my_record", code=OK, data=data)
 
     def _t_check_section(self, sid: str, args: CheckSectionArgs) -> ToolResult:
