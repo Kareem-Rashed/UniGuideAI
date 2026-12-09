@@ -53,14 +53,24 @@ export function equivalency(topics: string[], course: string): number {
   return Math.round((want.filter((t) => topics.includes(t)).length / want.length) * 1000) / 1000;
 }
 
-/** Mock of app_suggest_transfer (009): up to 3 courses sharing topics, not already passed or credited. */
+/** Mock of topic_focus (010): share of the syllabus's (distinct) topics that belong to the NVTU course. */
+export function focus(topics: string[], course: string): number {
+  const own = [...new Set(topics)];
+  if (!own.length) return 0;
+  const want = COURSE_TOPICS[course] ?? [];
+  return Math.round((own.filter((t) => want.includes(t)).length / own.length) * 1000) / 1000;
+}
+
+/** Mock of app_suggest_transfer (009, 010): up to 3 courses sharing topics, not already passed or credited. */
 export function suggestTransfer(user: string, ext: Extraction, transfers: MockTransfer[]) {
   const passed = new Set((TRANSCRIPTS[user] ?? []).filter(([, , g]) => !NOT_PASSED.has(g)).map(([c]) => c));
   return Object.entries(COURSES)
     .filter(([code]) => (COURSE_TOPICS[code] ?? []).some((t) => ext.topics_covered.includes(t)))
     .filter(([code]) => !passed.has(code) && !transfers.some((t) => t.course_code === code))
-    .map(([code, c]) => ({ course_code: code, title: c.title, credits: c.credits, equivalency: equivalency(ext.topics_covered, code) }))
-    .sort((a, b) => b.equivalency - a.equivalency || a.course_code.localeCompare(b.course_code))
+    .map(([code, c]) => ({ course_code: code, title: c.title, credits: c.credits,
+      equivalency: equivalency(ext.topics_covered, code), focus: focus(ext.topics_covered, code) }))
+    .sort((a, b) => Math.min(b.equivalency, b.focus) - Math.min(a.equivalency, a.focus)
+      || b.equivalency - a.equivalency || a.course_code.localeCompare(b.course_code))
     .slice(0, 3);
 }
 
@@ -68,9 +78,10 @@ export function courseTitle(course: string): string {
   return COURSES[course]?.title ?? course;
 }
 
-/** The same decision as app_evaluate_transfer(): credit at >= 70% with enough credit hours, else petition details. */
+/** The same decision as app_evaluate_transfer() (010): credit when coverage and focus are both >= 70% with enough
+ *  credit hours, else petition details. */
 export function evaluateTransfer(user: string, ext: Extraction, course: string, transfers: MockTransfer[]):
-  { kind: "credited"; equivalency: number } | { kind: "petition"; equivalency: number; justification: string;
+  { kind: "credited"; equivalency: number; focus: number } | { kind: "petition"; equivalency: number; focus: number; justification: string;
     matched: string[]; missing: string[] } | { kind: "error"; code: string } {
   const c = COURSES[course];
   if (!c) return { kind: "error", code: "E_NOT_FOUND" };
@@ -78,16 +89,20 @@ export function evaluateTransfer(user: string, ext: Extraction, course: string, 
   if (passedAlready || transfers.some((t) => t.course_code === course)) return { kind: "error", code: "E_ALREADY_CREDITED" };
   const want = COURSE_TOPICS[course] ?? [];
   const eq = equivalency(ext.topics_covered, course);
-  if (want.length && eq >= TRANSFER_THRESHOLD && ext.credit_hours >= c.credits) return { kind: "credited", equivalency: eq };
+  const fo = focus(ext.topics_covered, course);
+  if (want.length && eq >= TRANSFER_THRESHOLD && fo >= TRANSFER_THRESHOLD && ext.credit_hours >= c.credits) {
+    return { kind: "credited", equivalency: eq, focus: fo };
+  }
   const matched = want.filter((t) => ext.topics_covered.includes(t)).map((t) => TOPIC_LABELS[t]);
   const missing = want.filter((t) => !ext.topics_covered.includes(t)).map((t) => TOPIC_LABELS[t]);
   const why = !want.length ? "the catalog has no topic list for this course, so it cannot be compared automatically"
     : eq < TRANSFER_THRESHOLD ? `topic equivalency is ${Math.round(eq * 100)}%, below the 70% automatic threshold`
+      : fo < TRANSFER_THRESHOLD ? `only ${Math.round(fo * 100)}% of the external course's topics belong to this course, below the 70% automatic threshold`
       : `the external course has ${ext.credit_hours} credit hours, fewer than the ${c.credits} NVTU credits`;
   const justification = (`Transfer credit request: ${ext.course_code} (${ext.credit_hours} credit hours) for ${course} ${c.title} `
     + `(${c.credits} credits). Not granted automatically: ${why}. Covered NVTU topics: ${matched.join(", ") || "none"}. `
     + `Missing: ${missing.join(", ") || "none"}.`).slice(0, 1000);
-  return { kind: "petition", equivalency: eq, justification, matched, missing };
+  return { kind: "petition", equivalency: eq, focus: fo, justification, matched, missing };
 }
 
 const MIN_POINTS = 2.0;                       // grade C, like the database default

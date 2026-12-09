@@ -197,7 +197,7 @@ SELECT pg_temp.expect('transfer case 2: NET 105 covers 2 of 7 (29%) -> petition'
        (SELECT split_part(r, ':', 2) || ':' || split_part(r, ':', 4)
           FROM (SELECT app_evaluate_transfer(:nomatch_syllabus, 'CSCE-3401') AS r) x), 'PETITION:0.286');
 SELECT pg_temp.expect('transfer case 1: CYB 220 covers 6 of 7 (86%) -> credited',
-       app_evaluate_transfer(:match_syllabus, 'CSCE-3401'), 'OK:CREDITED:0.857');
+       app_evaluate_transfer(:match_syllabus, 'CSCE-3401'), 'OK:CREDITED:0.857:1.000');
 RESET ROLE;
 
 SET ROLE dispatch_rw;
@@ -218,4 +218,21 @@ SELECT pg_temp.expect('transfer case 2: one open petition with the comparison de
        (SELECT count(*)::text FROM petitions WHERE kind = 'transfer_credit' AND status = 'open'
            AND justification LIKE '%NET 105%' AND justification LIKE '%29%%' AND justification LIKE '%Missing: %'), '1');
 SELECT pg_temp.expect('transfer credit unlocks Malek''s CSCE-4502 prerequisite', app_register('CSCE-4502-01'), 'OK');
+RESET ROLE;
+
+-- ---------- 010: NET 105 vs ENGL Technical Writing (one-topic course): coverage 1/1 but focus 1/5 -> advisor
+SELECT course_code AS techwriting FROM courses WHERE title = 'Technical Writing' AND course_code LIKE 'ENGL-%' LIMIT 1 \gset
+SET ROLE ingest_writer;
+SELECT set_config('app.current_student_id', '2026014', false);
+SELECT pg_temp.expect('suggest (010): NET 105 -> Technical Writing shows 100% coverage, 20% focus',
+       (SELECT equivalency || ':' || focus FROM app_suggest_transfer(:nomatch_syllabus) WHERE course_code = :'techwriting'),
+       '1.000:0.200');
+SELECT pg_temp.expect('transfer (010): NET 105 is not auto-credited as Technical Writing -> petition',
+       (SELECT split_part(r, ':', 2) || ':' || split_part(r, ':', 4) || ':' || split_part(r, ':', 5)
+          FROM (SELECT app_evaluate_transfer(:nomatch_syllabus, :'techwriting') AS r) x), 'PETITION:1.000:0.200');
+RESET ROLE;
+SET ROLE dispatch_rw;
+SELECT set_config('app.current_student_id', '2026014', false);
+SELECT pg_temp.expect('transfer (010): no Technical Writing credit on the record',
+       (SELECT count(*)::text FROM transfer_credits WHERE course_code = :'techwriting'), '0');
 RESET ROLE;

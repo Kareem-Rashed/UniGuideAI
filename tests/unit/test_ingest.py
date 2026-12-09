@@ -101,10 +101,10 @@ def test_worker_failures_map_to_fixed_codes(status, body, code):
 
 # --------------------------------------------------------------------------- service: identity
 class FakeConn:
-    transfer_result = "OK:CREDITED:0.714"
+    transfer_result = "OK:CREDITED:0.714:1.000"
     owned_syllabus = ("42",)          # RLS view of the caller's own uploads; None = not theirs / not found
-    suggestions = [("CSCE-3401", "Introduction to Computer Security", 3, 0.857),
-                   ("CSCE-4101", "Network Security", 3, 0.6)]
+    suggestions = [("CSCE-3401", "Introduction to Computer Security", 3, 0.857, 1.0),
+                   ("CSCE-4101", "Network Security", 3, 0.6, 0.5)]
 
     def __init__(self, log):
         self.log = log
@@ -171,7 +171,7 @@ def test_named_course_runs_the_database_rule_as_the_owner_and_audits_a_policy_ro
                                  extractor=lambda data, topics: Outcome(SyllabusExtraction(**GOOD), None),
                                  connect=fake_connect(calls, log), on_parsed=lambda _: None,
                                  target_course="CSCE-3401", audit=audit.append)
-    assert view.transfer == {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.714}
+    assert view.transfer == {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.714, "focus": 1.0}
     assert ("SELECT app_evaluate_transfer(%s, %s)", (42, "CSCE-3401")) in log
     assert calls[-1] == ("ingest_writer", "2026014")          # the rule runs with the verified owner only
     assert len(audit) == 1 and audit[0].phase == "policy" and audit[0].verdict == "OK:CREDITED"
@@ -194,8 +194,9 @@ def test_no_named_course_lists_the_closest_courses_without_deciding_anything():
                                  connect=fake_connect(calls, log), on_parsed=lambda _: None, audit=audit.append)
     assert [s["course_code"] for s in view.suggestions] == ["CSCE-3401", "CSCE-4101"]
     assert view.suggestions[0] == {"course_code": "CSCE-3401", "title": "Introduction to Computer Security",
-                                   "credits": 3, "equivalency": 0.857}
-    assert ("SELECT course_code, title, credits, equivalency::float FROM app_suggest_transfer(%s)", (42,)) in log
+                                   "credits": 3, "equivalency": 0.857, "focus": 1.0}
+    assert ("SELECT course_code, title, credits, equivalency::float, focus::float "
+            "FROM app_suggest_transfer(%s)", (42,)) in log
     assert calls[-1] == ("ingest_writer", "2026014") and audit == []       # suggesting is read only
     assert view.to_json()["suggestions"] == view.suggestions
 
@@ -213,7 +214,7 @@ def test_confirmed_course_runs_the_database_rule_for_the_callers_own_upload():
     calls, log, audit = [], [], []
     out = service.request_transfer("2026014", "11111111-1111-4111-8111-111111111111", "CSCE-3401",
                                    connect=fake_connect(calls, log), audit=audit.append)
-    assert out == {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.714}
+    assert out == {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.714, "focus": 1.0}
     assert ("SELECT app_evaluate_transfer(%s, %s)", (42, "CSCE-3401")) in log
     assert set(calls) == {("ingest_writer", "2026014")}                  # identity only from the caller
     assert audit[0].phase == "policy" and audit[0].tool == "evaluate_transfer"
@@ -232,26 +233,34 @@ def test_confirming_an_upload_that_is_not_yours_decides_nothing():
 
 
 @pytest.mark.parametrize("raw,expected", [
-    ("OK:CREDITED:0.857", {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.857}),
-    ("OK:PETITION:12:0.429", {"course_code": "CSCE-3401", "outcome": "petition", "petition_id": 12, "equivalency": 0.429}),
+    ("OK:CREDITED:0.857:1.000", {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.857, "focus": 1.0}),
+    ("OK:PETITION:12:0.429:0.6", {"course_code": "CSCE-3401", "outcome": "petition", "petition_id": 12,
+                                  "equivalency": 0.429, "focus": 0.6}),
+    # 010: full coverage but low focus is a petition, never a credit (NET 105 -> ENGL Technical Writing)
+    ("OK:PETITION:13:1.000:0.200", {"course_code": "ENGL-2101", "outcome": "petition", "petition_id": 13,
+                                    "equivalency": 1.0, "focus": 0.2}),
+    # the pre-010 shapes (no focus) are no longer accepted: fail closed rather than guess
+    ("OK:CREDITED:0.857", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
+    ("OK:PETITION:12:0.429", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
     ("E_ALREADY_CREDITED", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_ALREADY_CREDITED"}),
     ("E_PETITION_CAP", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_PETITION_CAP"}),
     ("something the database never says", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
-    ("OK:PETITION:x:y", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
+    ("OK:PETITION:x:y:z", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
 ])
 def test_transfer_results_map_to_a_fixed_shape(raw, expected):
-    assert service.parse_transfer_result(raw, "CSCE-3401") == expected
+    assert service.parse_transfer_result(raw, expected["course_code"]) == expected
 
 
 def test_a_petition_outcome_is_audited_with_its_id():
     calls, log, audit = [], [], []
-    FakeConn.transfer_result = "OK:PETITION:7:0.4"
+    FakeConn.transfer_result = "OK:PETITION:7:0.4:0.5"
     try:
         out = service.evaluate_transfer("2026014", "42", "CSCE-3401", connect=fake_connect(calls, log), audit=audit.append)
     finally:
-        FakeConn.transfer_result = "OK:CREDITED:0.714"
+        FakeConn.transfer_result = "OK:CREDITED:0.714:1.000"
     assert out["outcome"] == "petition" and out["petition_id"] == 7
     assert audit[0].verdict == "OK:PETITION" and audit[0].arguments["petition_id"] == 7
+    assert audit[0].arguments["focus"] == 0.5          # both ratios are on the audit row (010)
 
 
 def test_target_course_must_be_an_nvtu_code(as_malek):

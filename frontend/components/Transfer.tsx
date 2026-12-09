@@ -1,7 +1,8 @@
 // Syllabus upload result and transfer-credit request, shared by the chat and the uploads page. Owner: Salma.
 // Every field here comes from the schema-validated extraction or from the database (C-08): the raw syllabus
 // text is never shown, and nothing here is model output. File names are untrusted and rendered as plain text.
-// The student confirms the NVTU course; the database decides credit (>= 70%) or an advisor petition (008, 009).
+// The student confirms the NVTU course; the database decides credit (coverage and focus both >= 70%) or an advisor
+// petition (008, 009, 010).
 import { useState } from "react";
 import { IconBook, IconFile, IconInbox } from "@/components/Icons";
 import Meter from "@/components/Meter";
@@ -58,8 +59,7 @@ export function TransferResult({ t }: { t: TransferOutcome }) {
         <IconInbox />
         <div>
           <h3>Petition filed for your advisor</h3>
-          <p>{pct(t.equivalency)} of {t.course_code}&apos;s topics matched, below the {pct(TRANSFER_THRESHOLD)} needed for automatic
-            credit. Petition P{t.petition_id} with the full comparison is now in your advisor&apos;s queue.</p>
+          <p>{petitionReason(t)} Petition P{t.petition_id} with the full comparison is now in your advisor&apos;s queue.</p>
           <Meter value={t.equivalency ?? 0} />
         </div>
       </div>
@@ -68,9 +68,25 @@ export function TransferResult({ t }: { t: TransferOutcome }) {
   return <div className="card result-card bad" role="status"><div><h3>No transfer decision</h3><p>{errorText(t.code)}</p></div></div>;
 }
 
+/** Why the rule sent this to the advisor (010: coverage and focus must both reach the threshold). */
+function petitionReason(t: TransferOutcome): string {
+  const need = pct(TRANSFER_THRESHOLD);
+  if ((t.equivalency ?? 0) < TRANSFER_THRESHOLD) {
+    return `${pct(t.equivalency)} of ${t.course_code}'s topics matched, below the ${need} needed for automatic credit.`;
+  }
+  if (t.focus !== undefined && t.focus < TRANSFER_THRESHOLD) {
+    return `The syllabus covers ${pct(t.equivalency)} of ${t.course_code}'s topics, but only ${pct(t.focus)} of the syllabus is `
+      + `about this course (${need} needed for automatic credit).`;
+  }
+  return "It did not meet the automatic transfer rule.";
+}
+
+/** Both directions of the topic match must reach the threshold for automatic credit (010). */
+const twoWay = (s: TransferSuggestion) => s.equivalency >= TRANSFER_THRESHOLD && (s.focus ?? 0) >= TRANSFER_THRESHOLD;
+
 /** What the rule will do for this suggestion, shown before the student confirms. */
 function outlook(s: TransferSuggestion, hours: number) {
-  return s.equivalency >= TRANSFER_THRESHOLD && hours >= s.credits
+  return twoWay(s) && hours >= s.credits
     ? <span className="badge credited">Credited automatically</span>
     : <span className="badge open">Advisor decides</span>;
 }
@@ -111,8 +127,8 @@ function TransferPicker({ item, csrf, onDecided }: {
               onChange={() => setChoice(s.course_code)} />
             <span className="picker-main">
               <span><strong>{s.course_code}</strong> {s.title} <span className="muted">· {s.credits} cr</span></span>
-              <span className="picker-meter"><Meter value={s.equivalency} pass={s.equivalency >= TRANSFER_THRESHOLD} inline />
-                {pct(s.equivalency)} topic match</span>
+              <span className="picker-meter"><Meter value={s.equivalency} pass={twoWay(s)} inline />
+                {pct(s.equivalency)} of the course covered · {pct(s.focus)} of the syllabus on-topic</span>
             </span>
             {outlook(s, hours)}
           </label>

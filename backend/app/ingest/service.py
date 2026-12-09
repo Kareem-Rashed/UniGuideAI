@@ -4,7 +4,7 @@
     -> syllabi row + 'parsed'   |   'failed' on any problem
     -> no course named: app_suggest_transfer() lists the closest NVTU courses (read only); the student
        confirms one with POST /v1/uploads/{id}/transfer -> request_transfer()
-    -> course named or confirmed: app_evaluate_transfer(): transfer credit at >= 70% topic equivalency,
+    -> course named or confirmed: app_evaluate_transfer(): transfer credit at >= 70% topic coverage AND >= 70% focus (010),
        otherwise a transfer_credit petition. The rules run in SQL; this code only reports and audits them.
 
 All DB work runs as `ingest_writer` with app.current_student_id set from the caller's verified
@@ -56,14 +56,17 @@ KNOWN_CODES = {c.value for c in ErrorCode}
 
 
 def parse_transfer_result(raw: str, course: str) -> dict[str, Any]:
-    """'OK:CREDITED:<eq>' | 'OK:PETITION:<id>:<eq>' | 'E_*' from app_evaluate_transfer -> a fixed shape."""
+    """'OK:CREDITED:<eq>:<focus>' | 'OK:PETITION:<id>:<eq>:<focus>' | 'E_*' from app_evaluate_transfer (010)
+    -> a fixed shape. `equivalency` is coverage (share of the NVTU course's topics the syllabus covers); `focus`
+    is the share of the syllabus's topics that belong to the NVTU course. Automatic credit needs both >= 0.70."""
     parts = (raw or "").split(":")
     try:
-        if parts[:2] == ["OK", "CREDITED"] and len(parts) == 3:
-            return {"course_code": course, "outcome": "credited", "equivalency": float(parts[2])}
-        if parts[:2] == ["OK", "PETITION"] and len(parts) == 4:
+        if parts[:2] == ["OK", "CREDITED"] and len(parts) == 4:
+            return {"course_code": course, "outcome": "credited", "equivalency": float(parts[2]),
+                    "focus": float(parts[3])}
+        if parts[:2] == ["OK", "PETITION"] and len(parts) == 5:
             return {"course_code": course, "outcome": "petition", "petition_id": int(parts[2]),
-                    "equivalency": float(parts[3])}
+                    "equivalency": float(parts[3]), "focus": float(parts[4])}
     except ValueError:
         pass
     code = raw if raw in KNOWN_CODES else ErrorCode.E_INTERNAL.value
@@ -78,17 +81,19 @@ def evaluate_transfer(student_id: str, syllabus_id: str, course: str, *, connect
     verdict = {"credited": "OK:CREDITED", "petition": "OK:PETITION"}.get(result["outcome"], result.get("code", "E_INTERNAL"))
     audit(AuditEvent(phase="policy", user_id=student_id, tool="evaluate_transfer",
                      arguments={"syllabus_id": int(syllabus_id), "course_code": course,
-                                "equivalency": result.get("equivalency"), "petition_id": result.get("petition_id")},
+                                "equivalency": result.get("equivalency"), "focus": result.get("focus"),
+                                "petition_id": result.get("petition_id")},
                      verdict=verdict))
     return result
 
 
 def suggest_transfer(student_id: str, syllabus_id: str, *, connect=db.connect) -> list[dict[str, Any]]:
-    """Up to 3 NVTU courses ranked by topic equivalency (SQL, read only). Empty if nothing overlaps."""
+    """Up to 3 NVTU courses ranked by two-way topic match (SQL, read only, 010). Empty if nothing overlaps."""
     with connect("ingest_writer", student_id=student_id) as conn:
-        rows = conn.execute("SELECT course_code, title, credits, equivalency::float FROM app_suggest_transfer(%s)",
-                            (int(syllabus_id),)).fetchall()
-    return [{"course_code": c, "title": t, "credits": int(cr), "equivalency": float(eq)} for c, t, cr, eq in rows]
+        rows = conn.execute("SELECT course_code, title, credits, equivalency::float, focus::float "
+                            "FROM app_suggest_transfer(%s)", (int(syllabus_id),)).fetchall()
+    return [{"course_code": c, "title": t, "credits": int(cr), "equivalency": float(eq), "focus": float(fo)}
+            for c, t, cr, eq, fo in rows]
 
 
 class TransferNotFound(Exception):

@@ -180,7 +180,7 @@ INSERT INTO syllabi (syllabus_id, upload_id, owner_student_id, course_code, cred
 
 SET ROLE ingest_writer;
 SELECT set_config('app.current_student_id', '2026300', false);
-SELECT pg_temp.expect('transfer 75% -> credited by policy', app_evaluate_transfer(301, 'CSCE-3401'), 'OK:CREDITED:0.750');
+SELECT pg_temp.expect('transfer 75% covered, 100% focus -> credited by policy', app_evaluate_transfer(301, 'CSCE-3401'), 'OK:CREDITED:0.750:1.000');
 SELECT pg_temp.expect('same course again -> E_ALREADY_CREDITED', app_evaluate_transfer(301, 'CSCE-3401'), 'E_ALREADY_CREDITED');
 -- ingest_writer cannot read app.petitions, so the second call is compared with the first call's petition id.
 SELECT app_evaluate_transfer(302, 'CSCE-3104') AS first_low \gset
@@ -214,6 +214,33 @@ SELECT pg_temp.expect('advisor approves the transfer petition',
 RESET ROLE;
 SELECT pg_temp.expect('approved transfer petition records credit decided by the advisor',
        (SELECT decided_by FROM transfer_credits WHERE student_id = '2026300' AND course_code = 'CSCE-3104'), 'ADV001');
+
+-- ---------- 010: automatic credit also needs focus >= 70% (the syllabus is mainly about the NVTU course)
+-- A broad syllabus covers all 4 of CSCE-3104's topics but has 3 unrelated ones too: coverage 1.000, focus 0.571.
+INSERT INTO topics VALUES ('T090', 'Unrelated A'), ('T091', 'Unrelated B'), ('T092', 'Unrelated C');
+INSERT INTO students VALUES ('2026301', 'Focus Test', 'focus@student.nvtu.test', 'CSCE', 'ADV001');
+INSERT INTO uploads (upload_id, owner_student_id, filename, status) VALUES
+  ('00000000-0000-4000-8000-000000000304', '2026301', 'broad.pdf', 'parsed');
+INSERT INTO syllabi (syllabus_id, upload_id, owner_student_id, course_code, credit_hours, topics_covered, match_confidence) VALUES
+  (304, '00000000-0000-4000-8000-000000000304', '2026301', 'GEN 300', 3,
+   ARRAY['T001','T002','T003','T004','T090','T091','T092'], 0.9);
+SELECT pg_temp.expect('topic_focus: 4 of 7 syllabus topics belong to CSCE-3104',
+       app.topic_focus(ARRAY['T001','T002','T003','T004','T090','T091','T092'], 'CSCE-3104')::text, '0.571');
+SET ROLE ingest_writer;
+SELECT set_config('app.current_student_id', '2026301', false);
+SELECT pg_temp.expect('100% coverage but 57% focus -> petition, not automatic credit',
+       (SELECT split_part(r, ':', 2) || ':' || split_part(r, ':', 4) || ':' || split_part(r, ':', 5)
+          FROM (SELECT app_evaluate_transfer(304, 'CSCE-3104') AS r) x), 'PETITION:1.000:0.571');
+SELECT pg_temp.expect('suggestions report focus',
+       (SELECT course_code || ':' || equivalency || ':' || focus FROM app_suggest_transfer(304) WHERE course_code = 'CSCE-3104'),
+       'CSCE-3104:1.000:0.571');
+RESET ROLE;
+SET ROLE dispatch_rw;
+SELECT set_config('app.current_student_id', '2026301', false);
+SELECT pg_temp.expect('low-focus petition says why', (SELECT (justification LIKE '%only 57% of the external course''s topics%')::text
+          FROM petitions WHERE kind = 'transfer_credit'), 'true');
+SELECT pg_temp.expect('low focus grants no transfer credit', (SELECT count(*)::text FROM transfer_credits), '0');
+RESET ROLE;
 
 \o
 \echo 'ALL SMOKE TESTS PASSED'

@@ -2,7 +2,7 @@
 
 POST /v1/uploads  {filename, content_b64, target_course?}  -> 201 UploadView (status parsed | failed)
                   target_course: the NVTU course the syllabus should count for. After parsing, the database
-                  rule app_evaluate_transfer() grants transfer credit at >= 70% topic equivalency or files a
+                  rule app_evaluate_transfer() grants transfer credit at >= 70% topic coverage and focus (010) or files a
                   transfer_credit petition (view.transfer).
                                            -> 400 {code} if the file is refused before parsing
                   Without target_course the view lists `suggestions`: the closest NVTU courses (read only).
