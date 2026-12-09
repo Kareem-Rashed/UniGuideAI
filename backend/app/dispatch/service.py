@@ -24,10 +24,10 @@ from ..audit.writer import AuditUnavailable, record
 from ..contracts.audit import AuditEvent
 from ..contracts.capability import args_sha256
 from ..contracts.errors import OK, ErrorCode
-from ..contracts.tools import (MAX_FREE_TEXT, TOOLS, CheckSectionArgs, CompletedCourse, DropSectionArgs,
+from ..contracts.tools import (MAX_FREE_TEXT, TOOLS, ApprovedWaiver, CheckSectionArgs, CompletedCourse, DropSectionArgs,
                                MyRecord, NotificationSent, PetitionCreated, PetitionItem, PetitionList,
                                RegisterSectionArgs, SectionChanged, SectionInfo, SendNotificationArgs,
-                               PetitionListedKind, SubmitPetitionArgs, ToolResult, parse_args)
+                               PetitionKind, PetitionListedKind, SubmitPetitionArgs, ToolResult, parse_args)
 from ..security import mcp_cap
 from ..security.tokens import TokenRejected, verify_capability
 from . import killswitch
@@ -127,10 +127,14 @@ class Dispatcher:
                 "JOIN courses c USING (course_code) ORDER BY e.section_id").fetchall()
             transferred = conn.execute(   # RLS own_transfer: the caller's rows only
                 "SELECT course_code FROM transfer_credits ORDER BY course_code").fetchall()
+            waived = conn.execute(        # RLS: own petitions; typed columns only, no free text
+                "SELECT course_code, kind FROM petitions WHERE status = 'approved' "
+                "AND kind IN ('prereq_waiver', 'overload', 'closed_section') ORDER BY course_code, kind").fetchall()
         data = MyRecord(completed=[CompletedCourse(course_code=c, grade=g) for c, g in completed],
                         holds=[h for (h,) in holds], enrolled=[s for s, _ in enrolled],
                         credits=int(sum(cr for _, cr in enrolled)),
-                        transfer_credits=[c for (c,) in transferred])
+                        transfer_credits=[c for (c,) in transferred],
+                        approved_waivers=[ApprovedWaiver(course_code=c, kind=PetitionKind(k)) for c, k in waived])
         return ToolResult(tool="get_my_record", code=OK, data=data)
 
     def _t_check_section(self, sid: str, args: CheckSectionArgs) -> ToolResult:
