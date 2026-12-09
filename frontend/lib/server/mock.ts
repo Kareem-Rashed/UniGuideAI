@@ -179,6 +179,35 @@ function confirm(user: string, id: string, decision: string): BackendReply {
 
 // ------------------------------------------------------------------ transfer credit (mock of 008_transfer.sql)
 
+/** ASCII85 decode (PDF /ASCII85Decode). Returns null if the bytes are not ASCII85. */
+function ascii85(buf: Buffer): Buffer | null {
+  const s = buf.toString("latin1").replace(/\s/g, "");
+  const endAt = s.indexOf("~>");
+  if (endAt < 0) return null;
+  const out: number[] = [];
+  let group: number[] = [];
+  for (const ch of s.slice(0, endAt)) {
+    if (ch === "z" && group.length === 0) { out.push(0, 0, 0, 0); continue; }
+    const c = ch.charCodeAt(0) - 33;
+    if (c < 0 || c > 84) return null;
+    group.push(c);
+    if (group.length === 5) {
+      let v = 0;
+      for (const d of group) v = v * 85 + d;
+      out.push((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+      group = [];
+    }
+  }
+  if (group.length) {
+    const n = group.length;
+    while (group.length < 5) group.push(84);
+    let v = 0;
+    for (const d of group) v = v * 85 + d;
+    out.push(...[(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255].slice(0, n - 1));
+  }
+  return Buffer.from(out);
+}
+
 /** Mock parser: inflate the PDF's content streams and look for the fixed topic labels. Synthetic demo only;
  *  the live path is the quarantined worker with hidden-text stripping and the schema-bound Q-LLM. */
 function mockExtract(pdf: Buffer): Extraction {
@@ -190,9 +219,15 @@ function mockExtract(pdf: Buffer): Extraction {
     const start = m.index + m[0].length;
     const end = pdf.indexOf("endstream", start, "latin1");
     if (end < 0) break;
-    try { text += inflateSync(pdf.subarray(start, end)).toString("latin1") + "\n"; } catch { /* not deflate */ }
+    const body = pdf.subarray(start, end);
+    for (const candidate of [body, ascii85(body)]) {         // ReportLab wraps Flate in ASCII85
+      if (!candidate) continue;
+      try { text += inflateSync(candidate).toString("latin1") + "\n"; break; } catch { /* not deflate */ }
+    }
   }
-  text += raw;   // uncompressed PDFs keep their text in the body
+  text += raw;   // uncompressed streams keep their text in the body
+  // Text-showing operators often carry hex strings (<4372797074...>); decode them so labels can be found.
+  text = text.replace(/<([0-9a-fA-F\s]{2,})>/g, (_, h: string) => Buffer.from(h.replace(/\s/g, ""), "hex").toString("latin1"));
   const lower = text.toLowerCase();
   const topics = Object.entries(TOPIC_LABELS).filter(([, label]) => lower.includes(label.toLowerCase())).map(([id]) => id);
   const code = text.match(/\b([A-Z]{2,5}) ?([0-9]{3,4})\b/);
