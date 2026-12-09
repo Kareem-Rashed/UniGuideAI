@@ -237,3 +237,43 @@ def test_get_my_record_lists_approved_waivers_as_typed_fields_only():
     assert r.untrusted_text is None                                   # no justification, no advisor note: no taint
     sql = db.calls[-1][1]
     assert "status = 'approved'" in sql and "advisor_note" not in sql and "justification" not in sql
+
+
+# ------------------------------------------------------------------ automatic confirmation emails (C-13)
+
+def test_registration_emails_the_confirmation_automatically():
+    """The confirmation is not a model choice: dispatch sends it right after a successful registration."""
+    mail = Mail()
+    d, audit = make(FakeDB([[("OK",)]]), mail=mail)
+    r = d.run(token=tok("register_section", REG), tool="register_section", raw_args=REG)
+    assert r.code == "OK" and r.data.notified is True
+    assert [(m["template_id"], m["reference_id"]) for m in mail.sent] == [("enrollment_confirmed", "CSCE-3401-01")]
+    assert mail.sent[0]["capability"]                                   # a one-use HMAC capability per email
+    auto = [a for a in audit if a.tool == "send_notification"]
+    assert len(auto) == 1 and auto[0].phase == "policy" and auto[0].verdict == "OK" and auto[0].user_id == "2026014"
+
+
+def test_drop_and_petition_are_confirmed_automatically_too():
+    mail = Mail()
+    store = ConfirmStore()
+    d, _ = make(FakeDB([[("OK",)]]), mail=mail, confirms=store)
+    args = DropSectionArgs(section_id="CSCE-3401-01")
+    cid = store.request(student_id="2026014", session=SESSION, tool="drop_section",
+                        args_sha256=args_sha256(args), args=args.model_dump())
+    store.approve(cid, student_id="2026014", session=SESSION)
+    r = d.run(token=tok("drop_section", REG), tool="drop_section", raw_args=REG)
+    assert r.code == "OK" and r.data.notified is True
+    d2, _ = make(FakeDB([[("OK:17",)]]), mail=mail)
+    pet = {"course_code": "CSCE-4502", "kind": "prereq_waiver", "justification": "x"}
+    r2 = d2.run(token=tok("submit_petition", pet), tool="submit_petition", raw_args=pet)
+    assert r2.code == "OK" and r2.data.petition_id == 17 and r2.data.notified is True
+    assert [(m["template_id"], m["reference_id"]) for m in mail.sent] == [("drop_confirmed", "CSCE-3401-01"),
+                                                                           ("petition_submitted", "P17")]
+
+
+def test_a_failed_email_never_undoes_the_registration():
+    mail = Mail(status="E_UPSTREAM")
+    d, audit = make(FakeDB([[("OK",)]]), mail=mail)
+    r = d.run(token=tok("register_section", REG), tool="register_section", raw_args=REG)
+    assert r.code == "OK" and r.data.notified is False                 # still registered; email can be retried
+    assert [a.verdict for a in audit if a.tool == "send_notification"] == ["E_UPSTREAM"]

@@ -57,6 +57,8 @@ class SessionState:
         if result.data is None:
             return
         d = result.data.model_dump(mode="json")
+        if d.get("notified"):
+            return            # dispatch already sent the confirmation: nothing for the model to (re)send
         if result.tool == "register_section":
             self.earned.add(("enrollment_confirmed", d["section_id"]))
         elif result.tool == "drop_section":
