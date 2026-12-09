@@ -101,6 +101,8 @@ def test_worker_failures_map_to_fixed_codes(status, body, code):
 
 # --------------------------------------------------------------------------- service: identity
 class FakeConn:
+    transfer_result = "OK:CREDITED:0.714"
+
     def __init__(self, log):
         self.log = log
 
@@ -111,6 +113,8 @@ class FakeConn:
     def fetchone(self):
         if "INSERT INTO syllabi" in self.log[-1][0]:
             return ("42",)
+        if "app_evaluate_transfer" in self.log[-1][0]:
+            return (self.transfer_result,)
         return ("11111111-1111-4111-8111-111111111111", datetime(2026, 12, 5, tzinfo=timezone.utc))
 
     def __iter__(self):
@@ -152,6 +156,56 @@ def test_worker_failure_marks_upload_failed_with_code():
     assert not any("INSERT INTO syllabi" in sql for sql, _ in log)
 
 
+def test_named_course_runs_the_database_rule_as_the_owner_and_audits_a_policy_row():
+    calls, log, audit = [], [], []
+    view = service.handle_upload("2026014", "sec201.pdf", b64(b"%PDF-1.7"),
+                                 extractor=lambda data, topics: Outcome(SyllabusExtraction(**GOOD), None),
+                                 connect=fake_connect(calls, log), on_parsed=lambda _: None,
+                                 target_course="CSCE-3401", audit=audit.append)
+    assert view.transfer == {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.714}
+    assert ("SELECT app_evaluate_transfer(%s, %s)", (42, "CSCE-3401")) in log
+    assert calls[-1] == ("ingest_writer", "2026014")          # the rule runs with the verified owner only
+    assert len(audit) == 1 and audit[0].phase == "policy" and audit[0].verdict == "OK:CREDITED"
+    assert audit[0].arguments["course_code"] == "CSCE-3401" and audit[0].user_id == "2026014"
+
+
+def test_no_named_course_means_no_transfer_evaluation():
+    calls, log, audit = [], [], []
+    view = service.handle_upload("2026014", "sec201.pdf", b64(b"%PDF-1.7"),
+                                 extractor=lambda data, topics: Outcome(SyllabusExtraction(**GOOD), None),
+                                 connect=fake_connect(calls, log), on_parsed=lambda _: None, audit=audit.append)
+    assert view.transfer is None and audit == []
+    assert not any("app_evaluate_transfer" in sql for sql, _ in log)
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("OK:CREDITED:0.857", {"course_code": "CSCE-3401", "outcome": "credited", "equivalency": 0.857}),
+    ("OK:PETITION:12:0.429", {"course_code": "CSCE-3401", "outcome": "petition", "petition_id": 12, "equivalency": 0.429}),
+    ("E_ALREADY_CREDITED", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_ALREADY_CREDITED"}),
+    ("E_PETITION_CAP", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_PETITION_CAP"}),
+    ("something the database never says", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
+    ("OK:PETITION:x:y", {"course_code": "CSCE-3401", "outcome": "error", "code": "E_INTERNAL"}),
+])
+def test_transfer_results_map_to_a_fixed_shape(raw, expected):
+    assert service.parse_transfer_result(raw, "CSCE-3401") == expected
+
+
+def test_a_petition_outcome_is_audited_with_its_id():
+    calls, log, audit = [], [], []
+    FakeConn.transfer_result = "OK:PETITION:7:0.4"
+    try:
+        out = service.evaluate_transfer("2026014", "42", "CSCE-3401", connect=fake_connect(calls, log), audit=audit.append)
+    finally:
+        FakeConn.transfer_result = "OK:CREDITED:0.714"
+    assert out["outcome"] == "petition" and out["petition_id"] == 7
+    assert audit[0].verdict == "OK:PETITION" and audit[0].arguments["petition_id"] == 7
+
+
+def test_target_course_must_be_an_nvtu_code(as_malek):
+    r = http.post("/v1/uploads", json={"filename": "a.pdf", "content_b64": b64(b"%PDF-1.7"), "target_course": "SEC 201"})
+    assert r.status_code == 400 and r.json() == {"code": "E_INVALID"}
+
+
 def test_rejected_file_never_touches_the_db():
     calls, log = [], []
     with pytest.raises(UploadRejected):
@@ -179,7 +233,7 @@ def as_malek(monkeypatch):
 def test_identity_comes_from_the_token_not_the_body(as_malek, monkeypatch):
     seen = {}
 
-    def fake(student_id, filename, content_b64):
+    def fake(student_id, filename, content_b64, **_):
         seen["student"] = student_id
         return service.UploadView("u1", filename, "failed", datetime(2026, 12, 5, tzinfo=timezone.utc), None, "E_SCHEMA")
     monkeypatch.setattr(service, "handle_upload", fake)

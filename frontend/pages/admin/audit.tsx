@@ -7,7 +7,9 @@ import Layout from "@/components/Layout";
 import { errorText, type AuditRow, type Items } from "@/lib/api-types";
 import { api, useLoader, useSession } from "@/lib/client";
 
-const verdictClass = (v: string) => (/deny|rejected|on/.test(v) ? "rejected" : /allow|applied|approved|off/.test(v) ? "ok" : "pending");
+const verdictClass = (v: string) =>
+  (v === "policy" ? "policy" : /deny|rejected|on/.test(v) ? "rejected" : /allow|applied|approved|off/.test(v) ? "ok" : "pending");
+const isOk = (code: string) => code === "OK" || code.startsWith("OK:");
 
 export default function Audit() {
   const session = useSession(["admin"]);
@@ -19,12 +21,12 @@ export default function Audit() {
   const items = all.filter((r) => !f || [r.actor, r.tool, r.verdict, r.code].some((v) => v.toLowerCase().includes(f)));
   return (
     <Layout session={session} title="Audit log"
-      subtitle="Every tool call and admin action, append-only and hash-chained."
+      subtitle="Every tool call, policy decision and admin action, append-only and hash-chained."
       actions={<button type="button" className="ghost" onClick={() => void reload()}><IconRefresh />Refresh</button>}>
       <div className="stats">
         <div className="stat navy"><div className="stat-label">Entries</div><div className="stat-value">{all.length}</div></div>
-        <div className="stat good"><div className="stat-label">Allowed</div><div className="stat-value">{all.filter((r) => r.code === "OK").length}</div></div>
-        <div className="stat alert"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => r.code !== "OK").length}</div></div>
+        <div className="stat good"><div className="stat-label">Allowed</div><div className="stat-value">{all.filter((r) => isOk(r.code)).length}</div></div>
+        <div className="stat alert"><div className="stat-label">Blocked</div><div className="stat-value">{all.filter((r) => !isOk(r.code)).length}</div></div>
         <div className="stat"><div className="stat-label">Chain</div><div className="stat-value">SHA-256</div></div>
       </div>
       <div className="toolbar">

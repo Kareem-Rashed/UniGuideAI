@@ -99,3 +99,17 @@ def test_completed_courses_are_listed_oldest_term_first_with_titles_and_credits(
 def test_the_record_names_only_the_given_student():
     r = record()
     assert r["student"] == {"id": "2026014", "name": "Malek Fawzy", "program": "Computer Science and Engineering"}
+
+
+def test_transfer_credit_counts_as_completed_and_unlocks_prerequisites_without_touching_gpa():
+    r = record(transcript=[("CSCE-1101", "F24", "B", 3.0), ("CSCE-2301", "S25", "B", 3.0)],
+               transfers=[("CSCE-3401", "SEC 201", 0.714, "policy")])
+    assert r["transfers"] == [{"course_code": "CSCE-3401", "title": "Algorithms", "credits": 3, "external_code": "SEC 201",
+                               "equivalency": 0.714, "decided_by": "policy"}]
+    tr = [c for c in r["completed"] if c["grade"] == "TR"]
+    assert tr == [{"course_code": "CSCE-3401", "title": "Algorithms", "credits": 3, "term": "Transfer", "grade": "TR",
+                   "passed": True}]
+    assert r["standing"]["credits_earned"] == 9 and r["standing"]["gpa"] == 3.0       # credit yes, grade points no
+    assert "CSCE-3401" not in codes(r["eligible"]) + codes(r["blocked"])               # nothing to take again
+    blocked = {b["course_code"]: b["reasons"] for b in r["blocked"]}
+    assert blocked["CSCE-4502"] == ["no_open_seat"]                                    # prerequisite met by transfer

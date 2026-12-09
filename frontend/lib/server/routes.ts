@@ -27,7 +27,8 @@ export const ROUTES: readonly Route[] = [
     validate: (b) => isObj(b) && str(b.confirm_id, 128) && (b.decision === "confirm" || b.decision === "cancel") },
   { method: "GET", pattern: /^uploads$/, roles: ["student"], backend: () => "/v1/uploads" },
   { method: "POST", pattern: /^uploads$/, roles: ["student"], backend: () => "/v1/uploads",
-    validate: (b) => isObj(b) && str(b.filename, 200) && str(b.content_b64, MAX_UPLOAD_B64) },
+    validate: (b) => isObj(b) && str(b.filename, 200) && str(b.content_b64, MAX_UPLOAD_B64)
+      && (b.target_course === undefined || (typeof b.target_course === "string" && /^[A-Z]{4}-[0-9]{4}$/.test(b.target_course))) },
   { method: "GET", pattern: /^petitions$/, roles: ["student"], backend: () => "/v1/petitions" },
   { method: "GET", pattern: /^record$/, roles: ["student"], backend: () => "/v1/record" },
 

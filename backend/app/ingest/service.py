@@ -2,6 +2,8 @@
 
     checks (backend) -> uploads row 'pending' -> worker (parse + Q-LLM) -> re-validate
     -> syllabi row + 'parsed'   |   'failed' on any problem
+    -> (target_course given) app_evaluate_transfer(): transfer credit at >= 70% topic equivalency,
+       otherwise a transfer_credit petition. The rule runs in SQL; this code only reports and audits it.
 
 All DB work runs as `ingest_writer` with app.current_student_id set from the caller's verified
 identity. The owner column is written as app.current_student() inside SQL, so the owner can only
@@ -17,6 +19,9 @@ from datetime import datetime
 from typing import Any
 
 from .. import db
+from ..audit.writer import record as audit_record
+from ..contracts.audit import AuditEvent
+from ..contracts.errors import ErrorCode
 from ..security.tokens import mint_upload_token, verify_upload_token
 from .checks import UploadRejected, decode_upload
 from .worker_client import Outcome
@@ -35,11 +40,43 @@ class UploadView:
     created_at: datetime
     extraction: dict[str, Any] | None
     code: str | None = None     # why it failed (fixed code), never content
+    transfer: dict[str, Any] | None = None   # outcome of the transfer-credit rule, if a course was named
 
     def to_json(self) -> dict[str, Any]:
         return {"upload_id": self.upload_id, "filename": self.filename, "status": self.status,
                 "created_at": self.created_at.isoformat(), "extraction": self.extraction,
-                **({"code": self.code} if self.code else {})}
+                "transfer": self.transfer, **({"code": self.code} if self.code else {})}
+
+
+KNOWN_CODES = {c.value for c in ErrorCode}
+
+
+def parse_transfer_result(raw: str, course: str) -> dict[str, Any]:
+    """'OK:CREDITED:<eq>' | 'OK:PETITION:<id>:<eq>' | 'E_*' from app_evaluate_transfer -> a fixed shape."""
+    parts = (raw or "").split(":")
+    try:
+        if parts[:2] == ["OK", "CREDITED"] and len(parts) == 3:
+            return {"course_code": course, "outcome": "credited", "equivalency": float(parts[2])}
+        if parts[:2] == ["OK", "PETITION"] and len(parts) == 4:
+            return {"course_code": course, "outcome": "petition", "petition_id": int(parts[2]),
+                    "equivalency": float(parts[3])}
+    except ValueError:
+        pass
+    code = raw if raw in KNOWN_CODES else ErrorCode.E_INTERNAL.value
+    return {"course_code": course, "outcome": "error", "code": code}
+
+
+def evaluate_transfer(student_id: str, syllabus_id: str, course: str, *, connect=db.connect,
+                      audit: Callable[[AuditEvent], None] = audit_record) -> dict[str, Any]:
+    with connect("ingest_writer", student_id=student_id) as conn:
+        (raw,) = conn.execute("SELECT app_evaluate_transfer(%s, %s)", (int(syllabus_id), course)).fetchone()
+    result = parse_transfer_result(raw, course)
+    verdict = {"credited": "OK:CREDITED", "petition": "OK:PETITION"}.get(result["outcome"], result.get("code", "E_INTERNAL"))
+    audit(AuditEvent(phase="policy", user_id=student_id, tool="evaluate_transfer",
+                     arguments={"syllabus_id": int(syllabus_id), "course_code": course,
+                                "equivalency": result.get("equivalency"), "petition_id": result.get("petition_id")},
+                     verdict=verdict))
+    return result
 
 
 def _index(syllabus_id: str) -> None:
@@ -49,7 +86,8 @@ def _index(syllabus_id: str) -> None:
 
 def handle_upload(student_id: str, filename: str, content_b64: str, *,
                   extractor: Extractor = worker_extract, connect=db.connect,
-                  on_parsed: Callable[[str], None] = _index) -> UploadView:
+                  on_parsed: Callable[[str], None] = _index, target_course: str | None = None,
+                  audit: Callable[[AuditEvent], None] = audit_record) -> UploadView:
     """student_id MUST come from the verified token (invariant 3). Raises UploadRejected."""
     name, data = decode_upload(filename, content_b64)
     # OBO token (C-04, §6.7): issued for exactly these bytes and this student, single use, 5 min.
@@ -77,7 +115,9 @@ def handle_upload(student_id: str, filename: str, content_b64: str, *,
                 (upload_id, e.course_code, e.credit_hours, list(e.topics_covered), e.match_confidence)).fetchone()
             conn.execute("UPDATE uploads SET status = 'parsed' WHERE upload_id = %s", (upload_id,))
         on_parsed(syllabus_id)   # after the commit, so the indexer (another role) can read the new row
-        return UploadView(upload_id, name, "parsed", created_at, e.model_dump())
+        transfer = (evaluate_transfer(owner, syllabus_id, target_course, connect=connect, audit=audit)
+                    if target_course else None)
+        return UploadView(upload_id, name, "parsed", created_at, e.model_dump(), transfer=transfer)
 
     with connect("ingest_writer", student_id=student_id) as conn:
         conn.execute("UPDATE uploads SET status = 'failed' WHERE upload_id = %s", (upload_id,))
@@ -88,10 +128,23 @@ def list_uploads(student_id: str, *, connect=db.connect) -> list[UploadView]:
     with connect("ingest_writer", student_id=student_id) as conn:
         rows = conn.execute(
             "SELECT u.upload_id::text, u.filename, u.status, u.created_at, s.course_code, "
-            "       s.credit_hours::float, s.topics_covered, s.match_confidence::float "
+            "       s.credit_hours::float, s.topics_covered, s.match_confidence::float, s.syllabus_id "
             "  FROM uploads u LEFT JOIN syllabi s USING (upload_id) "
             " ORDER BY u.created_at DESC LIMIT 50").fetchall()
+    # Transfer outcomes per syllabus, read through the student's own RLS view of D4/D6.
+    outcomes: dict[int, dict[str, Any]] = {}
+    with connect("dispatch_rw", student_id=student_id) as conn:
+        for sid, course, eq in conn.execute(
+                "SELECT syllabus_id, course_code, equivalency::float FROM transfer_credits").fetchall():
+            outcomes[int(sid)] = {"course_code": course, "outcome": "credited", "equivalency": eq}
+        for sid, pid, course, status in conn.execute(
+                "SELECT syllabus_id, petition_id, course_code, status FROM petitions "
+                " WHERE kind = 'transfer_credit' ORDER BY petition_id").fetchall():
+            if int(sid) not in outcomes or outcomes[int(sid)]["outcome"] != "credited":
+                outcomes[int(sid)] = {"course_code": course, "outcome": "petition", "petition_id": int(pid),
+                                      "petition_status": status}
     return [UploadView(uid, fname, status, created,
                        None if code is None else {"course_code": code, "credit_hours": hours,
-                                                  "topics_covered": topics, "match_confidence": conf})
-            for uid, fname, status, created, code, hours, topics, conf in rows]
+                                                  "topics_covered": topics, "match_confidence": conf},
+                       transfer=None if syl is None else outcomes.get(int(syl)))
+            for uid, fname, status, created, code, hours, topics, conf, syl in rows]

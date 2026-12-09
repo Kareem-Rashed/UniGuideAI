@@ -19,10 +19,11 @@ TERM_ORDER = {"S": 0, "U": 1, "F": 2}    # terms look like F24, S25: sort by yea
 
 def build_record(*, student: tuple[str, str, str], transcript: list[tuple], enrolled: list[tuple],
                  courses: list[tuple], prereqs: list[tuple], sections: list[tuple],
-                 holds: list[str]) -> dict[str, Any]:
+                 holds: list[str], transfers: list[tuple] = ()) -> dict[str, Any]:
     """student = (id, name, program); transcript = (course, term, grade, grade_points);
     enrolled = (section_id,); courses = (code, title, credits); prereqs = (course, prereq, min_points);
-    sections = (section_id, course, schedule, capacity, seats_taken)."""
+    sections = (section_id, course, schedule, capacity, seats_taken);
+    transfers = (course, external_code, equivalency, decided_by): credit, no grade, satisfies prerequisites."""
     sid, name, program = student
     info = {code: (title, int(cr)) for code, title, cr in courses}
 
@@ -41,6 +42,15 @@ def build_record(*, student: tuple[str, str, str], transcript: list[tuple], enro
         if grade != "W":
             weighted += float(points) * cr
             credits_for_gpa += cr
+    transfer_rows = []
+    for course, external, equivalency, decided_by in sorted(transfers):
+        title, cr = info.get(course, (course, 0))
+        transfer_rows.append({"course_code": course, "title": title, "credits": cr, "external_code": external,
+                              "equivalency": float(equivalency), "decided_by": decided_by})
+        completed.append({"course_code": course, "title": title, "credits": cr, "term": "Transfer", "grade": "TR",
+                          "passed": True})
+        best[course] = max(best.get(course, 0.0), 4.0)    # counts as meeting any prerequisite grade
+        passed.add(course)                                 # earns credit, not grade points (no GPA effect)
     credits_earned = sum(info.get(c, ("", 0))[1] for c in passed)
     gpa = round(weighted / credits_for_gpa, 2) if credits_for_gpa else None
 
@@ -92,6 +102,7 @@ def build_record(*, student: tuple[str, str, str], transcript: list[tuple], enro
                      "can_register": not holds},
         "registered": registered,
         "completed": completed,
+        "transfers": transfer_rows,
         "eligible": eligible,
         "blocked": blocked,
     }
@@ -106,9 +117,11 @@ def load_record(connect, student_id: str) -> dict[str, Any]:
         transcript = conn.execute("SELECT course_code, term, grade, grade_points FROM transcript").fetchall()
         enrolled = conn.execute("SELECT section_id FROM enrollments").fetchall()
         holds = [k for (k,) in conn.execute("SELECT kind FROM holds WHERE active").fetchall()]
+        transfers = conn.execute(
+            "SELECT course_code, external_code, equivalency, decided_by FROM transfer_credits").fetchall()
         courses = conn.execute("SELECT course_code, title, credits FROM courses").fetchall()
         prereqs = conn.execute("SELECT course_code, prereq_code, min_grade_points FROM prerequisites").fetchall()
         sections = conn.execute("SELECT section_id, course_code, schedule, capacity, seats_taken FROM sections").fetchall()
     return build_record(student=tuple(me), transcript=[tuple(r) for r in transcript], enrolled=[tuple(r) for r in enrolled],
                         courses=[tuple(r) for r in courses], prereqs=[tuple(r) for r in prereqs],
-                        sections=[tuple(r) for r in sections], holds=holds)
+                        sections=[tuple(r) for r in sections], holds=holds, transfers=[tuple(r) for r in transfers])

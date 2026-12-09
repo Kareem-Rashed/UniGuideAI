@@ -41,13 +41,27 @@ export interface UploadItem {
   status: "pending" | "parsed" | "failed";
   created_at: string;
   extraction: Extraction | null;
+  transfer?: TransferOutcome | null;   // set when the upload named an NVTU course
 }
 
-export type PetitionKind = "prereq_waiver" | "overload" | "closed_section";
+/** Outcome of the database's 70% transfer-credit rule for one upload (008_transfer.sql). */
+export interface TransferOutcome {
+  course_code: string;
+  outcome: "credited" | "petition" | "error";
+  equivalency?: number;          // 0..1, share of the NVTU course's topics the syllabus covers
+  petition_id?: number;
+  petition_status?: PetitionStatus;
+  code?: string;                 // E_* when outcome is "error"
+}
+
+export const TRANSFER_THRESHOLD = 0.7;
+
+export type PetitionKind = "prereq_waiver" | "overload" | "closed_section" | "transfer_credit";
 export const KIND_LABEL: Record<PetitionKind, string> = {
   prereq_waiver: "Prerequisite waiver",
   overload: "Credit overload",
   closed_section: "Closed section",
+  transfer_credit: "Transfer credit",
 };
 
 export type PetitionStatus = "open" | "approved" | "rejected";
@@ -66,6 +80,7 @@ export interface SyllabusComparison {
   matched_topics: string[];
   missing_topics: string[];
   match_confidence: number;
+  equivalency?: number | null;   // share of the NVTU course's topics covered (null: course has no topic list)
 }
 
 export interface AdvisorPetition {
@@ -122,6 +137,7 @@ export const ERROR_TEXT: Record<string, string> = {
   E_CREDITS: "This would exceed the 18-credit limit.",
   E_SEATS: "The section is full.",
   E_HOLD: "There is a hold on your record.",
+  E_ALREADY_CREDITED: "You already have credit for that course.",
   E_PETITION_CAP: "You already have 3 open petitions.",
   E_PETITION_RATE: "Petition limit for today reached.",
   E_KILL_SWITCH: "The assistant's actions are paused by an administrator.",
@@ -155,6 +171,7 @@ export interface RecordData {
   };
   registered: (RecordCourse & { section_id: string; schedule: string })[];
   completed: (RecordCourse & { term: string; grade: string; passed: boolean })[];
+  transfers: (RecordCourse & { external_code: string; equivalency: number; decided_by: string })[];
   eligible: (RecordCourse & {
     sections: { section_id: string; schedule: string; seats_left: number }[];
     needs_overload: boolean;

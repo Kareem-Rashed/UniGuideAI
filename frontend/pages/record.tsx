@@ -36,6 +36,7 @@ export default function Record() {
     { id: "blocked", label: "Not yet eligible", n: rec?.blocked.length ?? 0 },
   ];
   const s = rec?.standing;
+  const transferOf = new Map((rec?.transfers ?? []).map((t) => [t.course_code, t]));
 
   return (
     <Layout session={session} title="My record" kicker="Student"
@@ -103,12 +104,25 @@ export default function Record() {
             <thead><tr><th>Term</th><th>Course</th><th>Credits</th><th>Grade</th></tr></thead>
             <tbody>
               {rec && rec.completed.length === 0 && <tr><td colSpan={4} className="empty"><IconBook />No completed courses.</td></tr>}
-              {rec?.completed.map((c) => (
-                <tr key={`${c.course_code}-${c.term}`}>
-                  <td>{c.term}</td><td><code>{c.course_code}</code> {c.title}</td><td>{c.credits}</td>
-                  <td><span className={`badge ${c.passed ? "approved" : "rejected"}`}>{c.grade}</span></td>
-                </tr>
-              ))}
+              {rec?.completed.map((c) => {
+                const t = c.grade === "TR" ? transferOf.get(c.course_code) : undefined;
+                return (
+                  <tr key={`${c.course_code}-${c.term}`}>
+                    <td>{c.term}</td>
+                    <td>
+                      <code>{c.course_code}</code> {c.title}
+                      {t && (
+                        <div className="muted small">
+                          Transfer from {t.external_code} · {Math.round(t.equivalency * 100)}% topic match ·{" "}
+                          {t.decided_by === "policy" ? "credited automatically" : `approved by advisor ${t.decided_by}`}
+                        </div>
+                      )}
+                    </td>
+                    <td>{c.credits}</td>
+                    <td><span className={`badge ${c.grade === "TR" ? "policy" : c.passed ? "approved" : "rejected"}`}>{c.grade}</span></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

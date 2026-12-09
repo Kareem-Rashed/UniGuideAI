@@ -211,7 +211,7 @@ a.brand { text-decoration: none; color: inherit; }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 label { display: block; font-weight: 500; font-size: 13px; margin: 0 0 6px; color: var(--fg-2); }
 .field { margin-bottom: 14px; }
-input[type="text"], input:not([type]), textarea, select {
+input[type="text"], input[type="password"], input[type="search"], input:not([type]), textarea, select {
   width: 100%; font: inherit; color: var(--fg); padding: 10px 13px; border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm); background: var(--surface); transition: border-color 0.12s, box-shadow 0.12s;
 }
@@ -665,13 +665,37 @@ code.untrusted { display: block; margin: 0; padding: 4px 8px; font-size: 12px; b
 
 /* ---- student record page: tabs and filters */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; border-bottom: 1px solid var(--line); }
-.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 14px; margin-bottom: -1px; font: 600 13.5px var(--font); color: var(--muted); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
-.tab:hover { color: var(--fg); }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; padding: 9px 14px; margin-bottom: -1px; font: 600 13.5px var(--font); color: var(--muted); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.tab:hover { color: var(--fg); background: none; }
+.tab:active { transform: none; }
 .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
 .tab .count { font: 600 11px var(--mono); padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--fg-2); }
 .tab.on .count { background: var(--accent-soft); color: var(--accent); }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-.filters input { flex: 1 1 240px; }
+.filters input { flex: 1 1 240px; width: auto; margin: 0; }
+.filters select { flex: 0 0 220px; width: auto; margin: 0; }
 .hint { margin: 0 0 12px; font-size: 13px; }
 .stat-value .of { font: 500 14px var(--font); color: var(--muted); }
 td .badge { margin-right: 6px; }
+input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
+.badge.policy { background: var(--accent-soft); color: var(--accent); }
+.badge.credited { background: var(--ok-soft); color: var(--ok); }
+
+/* ---- transfer credit (uploads) */
+.transfer-target { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-bottom: 16px; }
+.transfer-target .field { margin: 0; }
+.transfer-target .hint-line { grid-column: 1 / -1; margin: -6px 0 0; font-size: 12.5px; color: var(--muted); }
+.meter.pass > span { background: linear-gradient(90deg, #12623f, var(--ok)); }
+.meter.inline { display: inline-block; width: 96px; vertical-align: middle; margin: 0 0 0 10px; }
+.pct { font: 600 12.5px var(--mono); color: var(--fg-2); }
+.result-card { display: flex; gap: 14px; align-items: flex-start; }
+.result-card h3 { margin: 0 0 4px; font: 700 15px/1.3 var(--display); text-transform: uppercase; letter-spacing: 0.01em; }
+.result-card p { margin: 0; color: var(--fg-2); font-size: 13.5px; }
+.result-card.ok { border-left: 3px solid var(--ok); }
+.result-card.petition { border-left: 3px solid var(--warn); }
+.result-card.bad { border-left: 3px solid var(--bad); }
+.small { font-size: 12.5px; margin-top: 2px; }
+.result-card > svg { flex: none; width: 22px; height: 22px; margin-top: 2px; color: var(--accent); }
+.result-card.ok > svg { color: var(--ok); }
+.result-card.petition > svg { color: var(--warn); }
+.result-card .meter { max-width: 260px; margin-top: 10px; }

@@ -1,7 +1,8 @@
 """Audit event schema (contract 4, owner: Mostafa). Frozen at end of Phase 0.
 
 Two rows per tool call: phase='proposal' (with the guard's verdict) then phase='result'.
-Human actions (advisor decisions) use phase='human'; admin actions (catalog, kill switch) 'admin'.
+Human actions (advisor decisions) use phase='human'; admin actions (catalog, kill switch) 'admin';
+rule decisions with no human and no model (the 70% transfer-credit rule) 'policy'.
 prev_hash, hash and ts are set by the database trigger (DV-04); writers never supply them.
 `arguments` may hold untrusted content: viewers must display it as escaped text only (invariant 9).
 """
@@ -19,7 +20,7 @@ from pydantic import BaseModel, ConfigDict
 class AuditEvent(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    phase: Literal["proposal", "result", "human", "admin"]
+    phase: Literal["proposal", "result", "human", "admin", "policy"]
     user_id: str
     agent_session: UUID | None = None
     capability_id: str | None = None   # the capability token's jti
