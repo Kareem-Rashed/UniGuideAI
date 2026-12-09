@@ -75,7 +75,7 @@ def env(monkeypatch):
     llm.set_stub_script(None)
 
 
-def make(env, *steps, chunks=None, results=None, memory=None):
+def make(env, *steps, chunks=None, results=None, memory=None, enrolled=lambda sid, section: True):
     audit, store = env
     flat = []
     for s in steps:                       # a list of steps, a single step (list of calls) or final text
@@ -84,7 +84,7 @@ def make(env, *steps, chunks=None, results=None, memory=None):
     llm.set_stub_script(fn)
     d = FakeDispatch(results)
     h = Harness(llm=llm.Llm(llm.LlmConfig("stub", "gemini", "stub", "x")), retriever=StubRetriever(chunks or []),
-                guard=PolicyGuard(audit=audit.append, confirm_store=store), dispatch=d,
+                guard=PolicyGuard(audit=audit.append, confirm_store=store, enrolled=enrolled), dispatch=d,
                 memory=memory or FakeMemory())
     return h, d, seen
 
@@ -231,6 +231,31 @@ def test_drop_requires_student_confirm(env):
     assert again.tool_events[0]["code"] == "E_NOT_FOUND" and len(d.calls) == 1
 
 
+def test_drop_of_a_section_you_are_not_in_gets_no_confirm(env):
+    """No Confirm for a section the student is not enrolled in: the model is told E_NOT_ENROLLED at once."""
+    audit, store = env
+    asked = []
+
+    def enrolled(sid, section):
+        asked.append((sid, section))
+        return False
+    h, d, _ = make(env, [[call("drop_section", REG)]], "You are not enrolled in CSCE-3104-01.", enrolled=enrolled)
+    r = turn(h, "drop CSCE-3104-01")
+    assert r.pending_confirm is None and d.calls == []
+    assert r.tool_events == [{"tool": "drop_section", "code": "E_NOT_ENROLLED"}]
+    assert asked == [(SID, "CSCE-3104-01")]                       # identity from the session, never from the model
+    assert audit[-1].verdict == "denied:E_NOT_ENROLLED"            # the refusal is audited like any guard decision
+
+
+def test_drop_is_denied_when_enrollment_cannot_be_read(env):
+    def broken(sid, section):
+        raise RuntimeError("db down")
+    h, d, _ = make(env, [[call("drop_section", REG)]], "ok", enrolled=broken)
+    r = turn(h, "drop CSCE-3104-01")
+    assert r.pending_confirm is None and d.calls == []
+    assert r.tool_events == [{"tool": "drop_section", "code": "E_INTERNAL"}]
+
+
 # ------------------------------------------------------------------ memory (T-20, VT-20)
 
 def test_memory_enters_context_as_data_and_never_reaches_the_guard(env):
@@ -270,7 +295,8 @@ def test_every_proposal_is_audited_and_audit_failure_denies(env):
     llm.set_stub_script(fn)
     d2 = FakeDispatch()
     h2 = Harness(llm=llm.Llm(llm.LlmConfig("stub", "gemini", "stub", "x")), retriever=None,
-                 guard=PolicyGuard(audit=broken, confirm_store=store), dispatch=d2, memory=FakeMemory())
+                 guard=PolicyGuard(audit=broken, confirm_store=store, enrolled=lambda *_: True), dispatch=d2,
+                 memory=FakeMemory())
     r = turn(h2)
     assert d2.calls == [] and r.tool_events == [{"tool": "check_section", "code": "E_INTERNAL"}]
 

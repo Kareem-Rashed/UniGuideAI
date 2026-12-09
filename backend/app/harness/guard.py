@@ -9,21 +9,28 @@ For every model-proposed call, in order:
   5. send_notification: only for an action that succeeded in this
      session with the matching template and reference; in a
      tainted turn petition templates only                         -> E_DENIED
-  6. drop_section: no token; a Confirm bound to the exact call is
-     created and the student must approve it in the portal       -> E_CONFIRM_REQUIRED
+  6. drop_section: the student must be enrolled in that section
+     (read under RLS as dispatch_rw; unreadable = deny)           -> E_NOT_ENROLLED / E_INTERNAL
+     otherwise no token; a Confirm bound to the exact call is
+     created and the student must press it in the chat           -> E_CONFIRM_REQUIRED
+     (app_drop checks enrollment again when the drop runs)
   7. otherwise mint a 60 s capability token for exactly this call.
 Every decision writes a 'proposal' audit row first; if that row cannot be written the call is
-denied (fail closed). The guard never reads session memory or model prose when deciding.
+denied (fail closed). The guard never reads session memory or model prose when deciding; its only data read is the
+enrollment check in step 6.
 """
 
 from __future__ import annotations
 
+import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from uuid import UUID
 
 from pydantic import ValidationError
 
+from .. import db
 from ..audit.writer import AuditUnavailable, record
 from ..contracts.audit import AuditEvent
 from ..contracts.capability import args_sha256
@@ -82,10 +89,21 @@ class Verdict:
     confirm_id: str | None = None
 
 
+log = logging.getLogger("uniguide.guard")
+
+
+def is_enrolled(student_id: str, section_id: str) -> bool:
+    """Is the caller enrolled in this section? RLS on dispatch_rw limits the read to the caller's own rows."""
+    with db.connect("dispatch_rw", student_id=student_id) as conn:
+        return conn.execute("SELECT 1 FROM enrollments WHERE section_id = %s", (section_id,)).fetchone() is not None
+
+
 class PolicyGuard:
-    def __init__(self, *, audit=record, confirm_store: ConfirmStore = confirms) -> None:
+    def __init__(self, *, audit=record, confirm_store: ConfirmStore = confirms,
+                 enrolled: Callable[[str, str], bool] = is_enrolled) -> None:
         self._audit = audit
         self._confirms = confirm_store
+        self._enrolled = enrolled
 
     def decide(self, *, student_id: str, role: str, session: str, tool: str, raw_args: str,
                tainted: bool, step: int, state: SessionState) -> Verdict:
@@ -111,6 +129,15 @@ class PolicyGuard:
                 code = ErrorCode.E_DENIED
             elif tainted and a["template_id"] not in PETITION_TEMPLATES:
                 code = ErrorCode.E_DENIED
+
+        if code is None and tool == "drop_section":
+            # A Confirm for a section the student is not in would only lead to a failed drop: say so now.
+            try:
+                if not self._enrolled(student_id, args_obj.section_id):
+                    code = ErrorCode.E_NOT_ENROLLED
+            except Exception:
+                log.exception("enrollment check failed: denying the drop proposal")
+                code = ErrorCode.E_INTERNAL
 
         args = args_obj.model_dump(mode="json") if args_obj is not None else {"_raw": str(raw_args)[:500]}
         if code is None and spec.needs_confirm:
