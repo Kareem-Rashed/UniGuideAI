@@ -43,7 +43,7 @@ The application, its README, the CI pipeline and the verification suite are in t
 | [evidence/trivy/](evidence/trivy/) | Trivy image scans before and after the base-image remediation (182 fixable findings to 0). |
 | [evidence/](evidence/) | pip-audit and npm audit scans before and after remediation, the ModelScan result, the parser accuracy evaluation, the embedder parity check and the record of the first live run that measured nothing. |
 | [sbom/](sbom/) | CycloneDX SBOMs for the four images, the AI-BOM for models, datasets and services, and the recorded licence exceptions. |
-| [demo/video/](demo/video/) | The six demo recordings: the main workflow and five controls (R8 isolation, human approval, identity, kill switch, stored XSS). |
+| [demo/video/](demo/video/) | The six demo recordings, named by the slide they play on (`slide05_main-workflow.mp4` to `slide10_control-xss.mp4`): the main workflow and five controls (R8 isolation, human approval, identity, kill switch, stored XSS). |
 | [demo/](demo/) | The harmless canary inputs used in the demos and tests: poisoned and clean syllabi, transfer-credit syllabi and a catalog change. |
 
 ## Sources

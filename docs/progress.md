@@ -4,6 +4,7 @@ Newest first. One line per meaningful change: date · who · module · control/t
 
 | Date | Who | Module | Controls / Threats | What |
 |---|---|---|---|---|
+| 2026-12-10 | Mikhael | docs/demo, scripts | — | Demo videos renamed by slide (`slide05_main-workflow.mp4` to `slide10_control-xss.mp4`); recorder defaults, slides PDF labels and docs/README follow. |
 | 2026-12-10 | Mikhael | docs (Level 1 DFD) | all boundaries | Level 1 DFD redrawn from the code paths: every component's database role (dispatch, harness memory and ledger, guard audit and enrollment check, ingest, indexer, retriever, portal API, mail-mcp), the full syllabus path (upload, quarantine, D1, index, retrieval), the advisor decision email, two-way chat replies, TB-6 on the provider flow, separate containers for mail-mcp and the parser; TB-5 is the only zone, every other boundary a line across its flows; 25 flows. Slide, slides PDF and report Figure 1 / §1.5 updated. |
 | 2026-12-10 | Mikhael | docs | — | Final Security Report also as PDF (`docs/UniGuide-AI-Final-Security-Report.pdf`, exported by Word from the .docx); slides end on a thank-you and questions slide; READMEs link both formats. |
 | 2026-12-10 | Mikhael | docs, report | T-23, R-12 | Final slides as `docs/UniGuide-AI-M2-Slides.pdf` (the presented deck); earlier slide draft and `scripts/build_docs.py` removed. Team sign-off recorded for the licence exceptions, the rules-file changes and the key rotation (both keys, 7 Dec). Report has no open items left; `docs/README.md` opens with the handout deliverables. |

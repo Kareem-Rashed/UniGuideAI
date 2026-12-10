@@ -16,7 +16,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT = resolve(opt("out", join(ROOT, "docs/demo/video", `${opt("scenario", "main") === "main" ? "main-workflow" : `control-${opt("scenario")}`}.mp4`)));
+// default file name = the slide the video plays on, then the scenario (docs/demo/video/slideNN_<name>.mp4)
+const VIDEO_NAMES = { main: "slide05_main-workflow", r8: "slide06_control-r8", approval: "slide07_control-approval",
+                      identity: "slide08_control-identity", killswitch: "slide09_control-killswitch", xss: "slide10_control-xss" };
+const OUT = resolve(opt("out", join(ROOT, "docs/demo/video", `${VIDEO_NAMES[opt("scenario", "main")] ?? `control-${opt("scenario")}`}.mp4`)));
 const BASE = "http://127.0.0.1:3000";
 const DEMO = join(ROOT, "docs/demo");
 const PASSWORDS = { malek: "Malek#Demo-2026", nour: "Nour#Demo-2026", advisor1: "Advisor#Demo-2026", admin1: "Admin1#Demo-2026", admin2: "Admin2#Demo-2026" };
