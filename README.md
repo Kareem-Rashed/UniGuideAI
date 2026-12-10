@@ -13,7 +13,7 @@ AI Security, Fall 2026, capstone project, Milestone 2. **All data is synthetic**
 
 | Deliverable | Where |
 |---|---|
-| Final Security Report | [docs/UniGuide-AI-Final-Security-Report.docx](docs/UniGuide-AI-Final-Security-Report.docx) |
+| Final Security Report | [PDF](docs/UniGuide-AI-Final-Security-Report.pdf) · [Word](docs/UniGuide-AI-Final-Security-Report.docx) |
 | Traceability matrix, supply-chain inventory and remediation log | [docs/UniGuide_AI_Appendix_A_and_D_M2.xlsx](docs/UniGuide_AI_Appendix_A_and_D_M2.xlsx) |
 | SBOMs and AI-BOM (generated in CI on every build) | [docs/sbom/](docs/sbom/) |
 | System card | [docs/system_card.md](docs/system_card.md) |

@@ -9,7 +9,7 @@ The deliverables the project handout (Section 5.3) asks for, in its order.
 
 | Deliverable | File |
 |---|---|
-| Final Security Report | [UniGuide-AI-Final-Security-Report.docx](UniGuide-AI-Final-Security-Report.docx) |
+| Final Security Report | [PDF](UniGuide-AI-Final-Security-Report.pdf) · [Word](UniGuide-AI-Final-Security-Report.docx) |
 | Completed threat-control traceability matrix (Appendix A) | [UniGuide_AI_Appendix_A_and_D_M2.xlsx](UniGuide_AI_Appendix_A_and_D_M2.xlsx), sheet Traceability Matrix |
 | SBOM and AI-BOM | [sbom/](sbom/) |
 | Supply-chain remediation log (Appendix D) | [remediation-log.md](remediation-log.md) and the Remediation Log sheet of the workbook |
