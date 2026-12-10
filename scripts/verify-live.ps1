@@ -7,10 +7,9 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw "Docker is not on PATH: start Docker Desktop." }
-& py -3.12 --version
-if ($LASTEXITCODE -ne 0) { throw "Python 3.12 not found: install it from python.org (tick 'py launcher')." }
-
 if (-not (Test-Path ".venv\Scripts\python.exe")) {
+    & py -3.12 --version
+    if ($LASTEXITCODE -ne 0) { throw "Python 3.12 not found: install it from python.org (tick 'py launcher')." }
     Write-Host "Creating .venv and installing the hash-locked backend requirements (one time)..."
     & py -3.12 -m venv .venv
     & .venv\Scripts\python.exe -m pip install --quiet --require-hashes -r backend\requirements.lock -r backend\dev-requirements.lock

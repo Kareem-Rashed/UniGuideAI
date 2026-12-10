@@ -7,7 +7,8 @@ tool permissions). This is what we used, what each could touch, and how its outp
 
 | Tool | Used for | Read | Write | Execute | Network |
 |---|---|---|---|---|---|
-| Claude Code (Opus 5.5, desktop app, auto permission mode) + subagents (Sonnet 5.5) | Most of the M2 backend, tests, CI, docs; scripted subagents for mail-mcp and the Q-LLM worker | The repo, the course PDFs one folder up | The repo working tree only; commits on `main` under the reviewing member's identity | Local shell (Git Bash/PowerShell), Docker, uv/pip within the repo's venvs | Package registries (PyPI, npm, PyTorch CPU index), Hugging Face (pinned model fetch), GitHub (`git ls-remote` to verify action SHAs), the Gemini API only through `backend/app/llm/` |
+| Claude Code (Opus 5.5, desktop app, auto permission mode) + subagents (Sonnet 5.5) | Most of the M2 backend, tests, CI, docs; scripted subagents for mail-mcp and the Q-LLM worker | The repo, the course PDFs one folder up | The repo working tree only; commits on `main` under the reviewing member's identity | Local shell (Git Bash/PowerShell), Docker, uv/pip within the repo's venvs | Package registries (PyPI, npm, PyTorch CPU index), Hugging Face (pinned model fetch), GitHub (`git ls-remote` to verify action SHAs), the model provider (Gemini, then OpenAI, DV-12 and DV-19) only through `backend/app/llm/` |
+| Claude (claude.ai, Opus 5.5), used by Kirollos | CI syntax fix, README Windows steps, R1 to R11 evidence map, provider switch configuration, report revisions | The repo folder through the desktop connection | The repo working tree and the `.env` model settings, never the key | A Linux shell with the repo folder only; no Docker, no push | Package registries, provider pricing and data-policy pages |
 | Cursor / Copilot (team members, ad hoc) | Small edits, UI | Open files | Open files | No | Vendor completions only |
 
 What the assistants could **not** do by configuration and practice: push to the remote, publish packages or images,
@@ -15,6 +16,12 @@ read `.env` values into prompts on purpose (secrets live only in the git-ignored
 prompts, or run commands against systems other than ours (`.cursorrules` rule 10). One destructive command an assistant
 proposed (`taskkill /IM python.exe`, killing every Python process) was blocked by the permission classifier and replaced
 with a scoped background task.
+
+**Secrets handed to an assistant (T-23).** Provider API keys were pasted into assistant chats so the assistant could
+write `.env`: the Gemini key during the build and the OpenAI key on 2026-12-09. Each was written only to the git-ignored
+`.env` (checked with `git check-ignore`) and never printed in tool output, but it stays in the chat history. Treatment:
+rotate the key. The Gemini key was rotated on 2026-12-07. Policy since: a person types keys into `.env`; keys are never
+pasted into an assistant chat.
 
 ## Rules files given to the assistants
 

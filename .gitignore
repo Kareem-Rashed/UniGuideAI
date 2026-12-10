@@ -37,3 +37,6 @@ certs/
 
 # headless browser profile used by scripts/build_docs.py
 .pdf-profile/
+
+# Private team study notes, kept out of the repository
+study-guide/

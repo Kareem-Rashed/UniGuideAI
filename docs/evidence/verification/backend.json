@@ -1,7 +1,7 @@
 {
  "suite": "backend",
- "generated": "2026-12-10T00:30:14+0200",
- "commit": "caf0aaf",
+ "generated": "2026-12-10T11:15:54+0200",
+ "commit": "ae37f8c",
  "llm_mode": "stub",
  "python": "3.12.16",
  "results": [

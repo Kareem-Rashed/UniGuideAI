@@ -7,11 +7,11 @@
      footer); colours are the portal's original palette (frontend/styles/globals.css). Build the PDF with
      scripts/build_docs.py slides. Screenshots: scripts/screenshots.mjs (mock BFF, synthetic data). -->
 <style>
-@font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-regular.woff2") format("woff2"); font-weight: 400; }
-@font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-medium.woff2") format("woff2"); font-weight: 500; }
-@font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-semibold.woff2") format("woff2"); font-weight: 600; }
-@font-face { font-family: "Poppins"; src: url("../../frontend/public/fonts/poppins-bold.woff2") format("woff2"); font-weight: 700; }
-@font-face { font-family: "Unbounded"; src: url("../../frontend/public/fonts/unbounded-var.woff2") format("woff2"); font-weight: 200 900; }
+@font-face { font-family: "Poppins"; src: url("../../../frontend/public/fonts/poppins-regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Poppins"; src: url("../../../frontend/public/fonts/poppins-medium.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Poppins"; src: url("../../../frontend/public/fonts/poppins-semibold.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Poppins"; src: url("../../../frontend/public/fonts/poppins-bold.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Unbounded"; src: url("../../../frontend/public/fonts/unbounded-var.woff2") format("woff2"); font-weight: 200 900; }
 :root {
   --cyan: #5b5bd6; --blue: #4a4ac4; --blue-deep: #3d3db0; --navy: #12122a; --ink: #17181c; --orange: #ce2c31;
   --paper: #f7f7f8; --grey: #474a53; --grey-2: #80838d; --line: #e6e7ea; --pale: #eeeefc; --pale-2: #d4d6db;
@@ -22,7 +22,7 @@ html, body { margin: 0; background: #d9dde3; }
 body { font: 13px/1.5 "Poppins", sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .slide { isolation: isolate; position: relative; width: 960px; height: 540px; overflow: hidden; background: var(--paper); padding: 56px 64px 0; margin: 0 auto 24px; page-break-after: always; break-after: page; }
 @media print { body { background: none; } .slide { margin: 0; } }
-.ribbon { z-index: -1; position: absolute; top: -10px; right: -40px; width: 640px; height: 240px; background: url("../../frontend/public/waves.svg") right top / cover no-repeat; opacity: 0.55;
+.ribbon { z-index: -1; position: absolute; top: -10px; right: -40px; width: 640px; height: 240px; background: url("../../../frontend/public/waves.svg") right top / cover no-repeat; opacity: 0.55;
   -webkit-mask-image: linear-gradient(to left, #000 40%, transparent); mask-image: linear-gradient(to left, #000 40%, transparent); }
 .kicker { font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); margin-bottom: 4px; display: flex; gap: 10px; align-items: center; }
 .who { font-size: 8.5px; letter-spacing: 0.08em; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--pale-2); color: var(--grey-2); }

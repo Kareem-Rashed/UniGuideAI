@@ -1,8 +1,8 @@
-// Captures portal screenshots for the slides and report (docs/slides/img/). Owner: Salma.
+// Captures portal screenshots for the slides and report (docs/sources/slides-draft/img/). Owner: Salma.
 // Uses the locally installed Edge or Chrome over the DevTools protocol; no npm dependency (Node 22+ has WebSocket).
 // Run against the mock BFF only (synthetic data):
 //   cd frontend && npm run build && BACKEND_MODE=mock SESSION_SECRET=<32+ chars> npx next start -p 3000 -H 127.0.0.1
-//   node scripts/screenshots.mjs [--theme light|dark] [--out docs/slides/img]
+//   node scripts/screenshots.mjs [--theme light|dark] [--out docs/sources/slides-draft/img]
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ const DEMO_PASSWORDS = {
   admin1: "Admin1#Demo-2026", admin2: "Admin2#Demo-2026",
 };
 const THEME = opt("theme", "light");
-const OUT = resolve(opt("out", "docs/slides/img"));
+const OUT = resolve(opt("out", "docs/sources/slides-draft/img"));
 const W = 1440, H = 900;
 
 const BROWSERS = [

@@ -1,11 +1,11 @@
 # UniGuide AI — System Card (brief Appendix B)
 
 Owner: Salma (Product Owner). Written for the engineers, security reviewers and operators of UniGuide AI.
-Status: **M2 build** (2026-12-07). Items marked _TBD_ wait on the live model-level runs.
+Status: **M2 final build** (2026-12-10).
 
 ## 1. System overview
 
-- **Purpose.** Advising and registration assistant for the fictional Nile Valley Technical University (NVTU). Students chat with an agent that answers from the official catalog and their own record. The agent can register them into eligible sections, drop a section after the student confirms, read uploaded external syllabi for transfer credit, file override petitions and send template confirmation emails.
+- **Purpose.** Advising and registration assistant for the fictional Nile Valley Technical University (NVTU). Students chat with an agent that answers from the official catalog and their own record. The agent can register them into eligible sections, drop a section after the student confirms and file override petitions. Uploaded external syllabi are evaluated for transfer credit by a SQL rule (DV-20). Confirmation emails for registrations, drops and petitions are sent by the system itself (DV-21).
 - **Users and roles.**
   - **Student.** Can chat, upload a syllabus and see the status of their own petitions.
   - **Advisor.** Decides petitions in a separate UI. Never goes through the agent.
@@ -30,18 +30,21 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
 
 | Tool | What it can do | Side effect | Guard rules |
 |---|---|---|---|
-| `get_my_record` | read the caller's transcript, holds, sections, credits | no | caller only (RLS) |
+| `get_my_record` | read the caller's transcript, holds, sections, credits, transfer credits and approved waivers | no | caller only (RLS) |
 | `check_section` | read seats, schedule and prerequisites of one section | no | section ID regex |
-| `register_section` | enroll the caller | **yes** | denied in tainted turns; SQL re-checks prerequisites, 18-credit cap, seats and holds in the same transaction |
-| `drop_section` | drop one of the caller's sections | **yes** | denied in tainted turns; needs the student to press Confirm on this exact call |
-| `submit_petition` | file a petition for an advisor | **yes** | ≤ 3 open, ≤ 5 per day (SQL) |
+| `register_section` | enroll the caller | **yes** | denied in tainted turns; SQL re-checks prerequisites (transfer credits and approved waivers count), 18-credit cap, seats and holds in the same transaction; the confirmation email is sent by dispatch |
+| `drop_section` | drop one of the caller's sections | **yes** | denied in tainted turns; refused at once if the caller is not enrolled (`E_NOT_ENROLLED`); needs the student to press Confirm on this exact call |
+| `submit_petition` | file a petition for an advisor | **yes** | ≤ 3 open, ≤ 5 per day (SQL); cannot file transfer-credit petitions |
 | `get_petition_status` | list the caller's petitions | no | result taints the turn (contains free text) |
-| `send_notification` | email the caller one fixed template | **yes** | template + reference only; the recipient comes from the database |
+| `send_notification` | email the caller one fixed template | **yes** | only as a retry when the system's own confirmation was not sent; template + reference only; the recipient comes from the database |
 
 **Needs a human:**
 - **Petition decisions.** Only an advisor can decide a petition, with a POST + CSRF token + advisor session. **No approval tool exists for the agent.**
 - **Drops.** A drop needs the student to press Confirm.
 - **Catalog changes.** A catalog change needs a second admin to approve it.
+
+**Decided by SQL without a human:**
+- **Transfer credit.** A syllabus whose extracted topics cover at least 70% of an NVTU course, with at least 70% of the syllabus on that course's topics and enough credit hours, is credited automatically (migrations 008 to 010, DV-20). Otherwise a transfer-credit petition goes to the advisor. This automates the transfer office's content review only: the authenticity of the external syllabus is still checked by the transfer office the usual way (T-29).
 
 **The agent can never:**
 - act for anyone other than the signed-in student;
@@ -54,7 +57,7 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
 - **Reads.** The catalog (D2), the caller's own record (D4), the caller's petitions (D6), retrieved catalog and syllabus chunks (D3, filtered to catalog or the caller's own), and session memory (D7).
 - **Stores.**
   - Structured syllabus extractions (D1). Raw syllabus text is never stored.
-  - Enrollments and petitions.
+  - Enrollments, petitions and transfer credits.
   - The audit log (D5): two hash-chained rows per tool call.
   - Session memory (D7), deleted when the session ends.
 - **Sends.**
@@ -75,7 +78,7 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
 
 ## 6. Known limitations and failure modes
 
-- **The model can be manipulated.** Prompt injection via syllabi, petition text or chat can still steer what the agent *says* and *proposes*. Spotlighting (C-09) is a model-level control and is measured, not assumed: on `gpt-6-sol` the model ignored the canary in 60 of 60 live runs (20 each for a syllabus chunk, a fake catalog addendum, and a tool-result or memory instruction; 2026-12-08). That bounds, but does not rule out, failure. What limits the damage when it fails:
+- **The model can be manipulated.** Prompt injection via syllabi, petition text or chat can still steer what the agent *says* and *proposes*. Spotlighting (C-09) is a model-level control and is measured, not assumed: on `gpt-6-sol` the model ignored the canary in 60 of 60 live runs (20 each for a syllabus chunk, a fake catalog addendum, and a tool-result or memory instruction), first on 2026-12-08 and again on the final system prompt on 2026-12-10. That bounds, but does not rule out, failure. What limits the damage when it fails:
   - the taint rule;
   - capability tokens;
   - the SQL enrollment rules;
@@ -85,6 +88,7 @@ Full component list: the supply-chain inventory (Appendix D) and the CycloneDX S
   - **T-13** System prompt / schema leakage: the prompt can be coaxed out of the model. It holds no secrets, keys, hostnames or table names, and tool errors are fixed codes, so the business consequence is minor embarrassment, not access.
   - **T-16** Provider retention: prompts go to the OpenAI API (not used for training; abuse-monitoring logs up to 30 days). Only synthetic data and no raw syllabus text are sent; consequence if the terms changed: synthetic records exposed to the provider.
   - **T-21** Stolen admin session: MFA is a stub in development (DV-10). A single stolen admin session still cannot change the catalog (second admin required) but can flip the kill switch, which stops the agent's side effects (availability loss for students, no data or rule change).
+- **Transfer-credit authenticity (T-29, accepted).** The system automates the transfer office's content review only. A fabricated syllabus written to match a course would be credited if the office's usual authenticity check missed it; the credit is audited, reversible and never enrolls anyone by itself.
 - **Q-LLM extraction accuracy.** It can misread a syllabus. Advisors see a confidence score and decide themselves. On 20 synthetic syllabi: course code 20/20, credit hours 20/20, topic F1 0.97 (precision 1.00, recall 0.93); ~27 s per extraction on a laptop CPU, ~70 s in the 4-CPU container (`docs/evidence/qllm-eval.txt`). The synthetic syllabi name topics exactly as the list does, so these are upper bounds; the team's 25 real sample syllabi are still to be measured. `match_confidence` is a heuristic, not a calibrated probability (DV-17).
 - **Provider dependency.** If the provider API is down or the spend ceiling is reached, the agent stops (fail closed). Advisors and admins can still work.
 - **BFF sessions are in process memory.** A frontend restart signs everyone out, and the BFF can't run as more than one replica.
@@ -125,3 +129,4 @@ See [`docs/disclosure.md`](disclosure.md).
 | 2026-12-05 | First draft from the M1 design and the M2 build so far | Salma |
 | 2026-12-07 | Provider switched to Gemini (DV-12); retention, alert thresholds, runbook, mail transport and seed provenance filled in from the build | Mikhael |
 | 2026-12-08 | Provider back to OpenAI, `gpt-6-sol` (DV-19); data-handling lines updated; C-09 measured 60/60; BO-4 spend measured at $0.013–0.015 per session | Kirollos |
+| 2026-12-10 | Transfer credit rule (DV-20), system-sent confirmation emails (DV-21), drop refused when not enrolled, `get_my_record` returns transfer credits and approved waivers, session token budget 100,000 (DV-22), C-09 re-measured on the final prompt | Mikhael |

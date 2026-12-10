@@ -9,7 +9,7 @@ import openpyxl
 from openpyxl.styles import Alignment
 
 REPO = Path(sys.argv[1]); SRC = REPO.parent / "UniGuide_AI_Appendix_A_and_D.xlsx"
-OUT = REPO / "docs" / "traceability" / "UniGuide_AI_Appendix_A_and_D_M2.xlsx"
+OUT = REPO / "docs" / "UniGuide_AI_Appendix_A_and_D_M2.xlsx"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(SRC, OUT)
 results = {}
