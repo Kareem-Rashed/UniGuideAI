@@ -28,7 +28,7 @@
     "licence": "LGPL-3.0-only",
     "scope": "backend, mail-mcp (M1 SC-19)",
     "justification": "LGPL-3.0 permits using the unmodified library as a separate, replaceable dependency; we do not modify, statically link or redistribute modified copies. Course project, no distribution of the images.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   },
   {
@@ -36,7 +36,7 @@
     "licence": "LGPL-3.0-only",
     "scope": "backend, mail-mcp (M1 SC-19)",
     "justification": "LGPL-3.0 permits using the unmodified library as a separate, replaceable dependency; we do not modify, statically link or redistribute modified copies. Course project, no distribution of the images.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   },
   {
@@ -44,7 +44,7 @@
     "licence": "LGPL-3.0-only",
     "scope": "qllm-worker (transitive, vendored by setuptools)",
     "justification": "LGPL-3.0 permits using the unmodified library as a separate, replaceable dependency; we do not modify, statically link or redistribute modified copies. Course project, no distribution of the images. Not imported by our code.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   },
   {
@@ -52,7 +52,7 @@
     "licence": "LGPL-3.0-or-later",
     "scope": "frontend (optional Next.js image optimiser)",
     "justification": "LGPL-3.0 permits using the unmodified library as a separate, replaceable dependency; we do not modify, statically link or redistribute modified copies. Course project, no distribution of the images. next/image optimisation is not used by the portal.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   },
   {
@@ -60,7 +60,7 @@
     "licence": "LGPL-3.0-or-later",
     "scope": "frontend (optional Next.js image optimiser)",
     "justification": "LGPL-3.0 permits using the unmodified library as a separate, replaceable dependency; we do not modify, statically link or redistribute modified copies. Course project, no distribution of the images. next/image optimisation is not used by the portal.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   },
   {
@@ -68,7 +68,7 @@
     "licence": "LGPL-3.0-or-later",
     "scope": "frontend (optional Next.js image optimiser)",
     "justification": "LGPL-3.0 permits using the unmodified library as a separate, replaceable dependency; we do not modify, statically link or redistribute modified copies. Course project, no distribution of the images. next/image optimisation is not used by the portal.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   },
   {
@@ -76,7 +76,7 @@
     "licence": "UNKNOWN",
     "scope": "frontend",
     "justification": "Our own application package (private, not published); no licence field by design.",
-    "agreed_by": "Mikhael (to be confirmed by the team)",
+    "agreed_by": "Team (2026-12-10), proposed by Mikhael",
     "date": "2026-12-07"
   }
 ]

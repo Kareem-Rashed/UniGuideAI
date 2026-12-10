@@ -18,6 +18,7 @@ AI Security, Fall 2026, capstone project, Milestone 2. **All data is synthetic**
 | SBOMs and AI-BOM (generated in CI on every build) | [docs/sbom/](docs/sbom/) |
 | System card | [docs/system_card.md](docs/system_card.md) |
 | Control verification results | [docs/evidence/verification/results.md](docs/evidence/verification/results.md) |
+| Presentation slides | [docs/UniGuide-AI-M2-Slides.pdf](docs/UniGuide-AI-M2-Slides.pdf) |
 | Demo videos | [docs/demo/video/](docs/demo/video/) |
 
 Every document in `docs/` is listed with a one-line description in [docs/README.md](docs/README.md).

@@ -35,8 +35,9 @@ next-env.d.ts
 certs/
 .venv-mail/
 
-# headless browser profile used by scripts/build_docs.py
+# headless browser profile and output of scripts/screenshots.mjs
 .pdf-profile/
+screenshots/
 
 # Private team study notes, kept out of the repository
 study-guide/

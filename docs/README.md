@@ -3,13 +3,22 @@
 Everything the instructors need for Milestone 2 is in this folder. Start with the Final Security Report.
 All data in these documents is synthetic.
 
-## Main deliverables
+## Milestone 2 deliverables
 
-| Document | What it holds |
+The deliverables the project handout (Section 5.3) asks for, in its order.
+
+| Deliverable | File |
 |---|---|
-| [UniGuide-AI-Final-Security-Report.docx](UniGuide-AI-Final-Security-Report.docx) | The Final Security Report: threat-model revision, controls, verification, supply chain, pipeline, monitoring, governance, residual risk and contributions. |
-| [UniGuide_AI_Appendix_A_and_D_M2.xlsx](UniGuide_AI_Appendix_A_and_D_M2.xlsx) | The completed threat-control traceability matrix (Appendix A) with the supply-chain inventory and remediation log (Appendix D). |
-| [system_card.md](system_card.md) | The system card: purpose, models, tools and their authority, data handling, limitations and controls. |
+| Final Security Report | [UniGuide-AI-Final-Security-Report.docx](UniGuide-AI-Final-Security-Report.docx) |
+| Completed threat-control traceability matrix (Appendix A) | [UniGuide_AI_Appendix_A_and_D_M2.xlsx](UniGuide_AI_Appendix_A_and_D_M2.xlsx), sheet Traceability Matrix |
+| SBOM and AI-BOM | [sbom/](sbom/) |
+| Supply-chain remediation log (Appendix D) | [remediation-log.md](remediation-log.md) and the Remediation Log sheet of the workbook |
+| System card | [system_card.md](system_card.md) |
+| Presentation slides | [UniGuide-AI-M2-Slides.pdf](UniGuide-AI-M2-Slides.pdf) |
+| Demo videos (main workflow and five controls) | [demo/video/](demo/video/) |
+| Control verification results | [evidence/verification/results.md](evidence/verification/results.md) |
+
+The application, its README, the CI pipeline and the verification suite are in the repository root.
 
 ## Security records
 
@@ -43,4 +52,3 @@ All data in these documents is synthetic.
 |---|---|
 | [sources/diagrams/](sources/diagrams/) | Source of the Level 1 architecture diagram (HTML and PNG) and the demo video stills used in the slides. |
 | [sources/demo-planning/](sources/demo-planning/) | The scripts used to plan and record the demo videos. |
-| [sources/slides-draft/](sources/slides-draft/) | An earlier draft of the slide deck (HTML source, PDF, PowerPoint) and its portal screenshots. |

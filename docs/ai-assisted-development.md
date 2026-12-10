@@ -17,11 +17,10 @@ prompts, or run commands against systems other than ours (`.cursorrules` rule 10
 proposed (`taskkill /IM python.exe`, killing every Python process) was blocked by the permission classifier and replaced
 with a scoped background task.
 
-**Secrets handed to an assistant (T-23).** Provider API keys were pasted into assistant chats so the assistant could
-write `.env`: the Gemini key during the build and the OpenAI key on 2026-12-09. Each was written only to the git-ignored
-`.env` (checked with `git check-ignore`) and never printed in tool output, but it stays in the chat history. Treatment:
-rotate the key. The Gemini key was rotated on 2026-12-07. Policy since: a person types keys into `.env`; keys are never
-pasted into an assistant chat.
+**Secrets handed to an assistant (T-23).** Provider API keys (Gemini, then OpenAI) were pasted into assistant chats so
+the assistant could write `.env`. Each was written only to the git-ignored `.env` (checked with `git check-ignore`) and
+never printed in tool output, but it stays in the chat history. Treatment: both keys were rotated on 2026-12-07. Policy
+since: a person types keys into `.env`; keys are never pasted into an assistant chat.
 
 ## Rules files given to the assistants
 
@@ -30,7 +29,8 @@ pasted into an assistant chat.
   only, all provider calls through `llm/`, no raw syllabus text to the provider, no outbound probing.
 - `IMPLEMENTATION.md` §2 invariants and §13 "Do not".
 - Changing `.cursorrules` needs a reviewed PR (it is code: a poisoned rules file is a supply-chain attack on every
-  assistant session). Changes so far: rule 8/9 reworded from "OpenAI" to "the model provider" for DV-12.
+  assistant session). Changes so far: rules 8 and 9 name the current model provider (DV-12, DV-19), reviewed by the team
+  with those deviations on 2026-12-10.
 
 ## Review gate for AI-authored changes
 
